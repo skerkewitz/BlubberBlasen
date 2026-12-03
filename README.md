@@ -83,9 +83,9 @@ Level data is generated at build time: CMake builds `map2c`, runs it over `asset
 | CMake | 3.20+ | |
 | Git | any recent | |
 | Ninja | optional | Faster builds |
-| superdevkit | 0.7 or newer | a superdevkit home, see below |
+| superdevkit | 0.10 or newer | a superdevkit home, see below |
 | Java | JDK 25 or newer | for every build: superdevkit converts the sound effects (on Windows too, e.g. Eclipse Temurin) |
-| gcc | any recent | the SNES build, in Linux or WSL: dampf runs `gcc -E` as its preprocessor |
+| sh | any | the SNES build's scripts: Linux, WSL or Git Bash on Windows |
 
 raylib does **not** need to be installed. CMake fetches it automatically via `FetchContent` on the first configure (internet access required once).
 
@@ -180,15 +180,16 @@ cd build-web && python3 -m http.server 8000      # then open http://localhost:80
 
 The result is `blubberblasen.html`, `.js`, `.wasm` and `.data` (the assets, about 13 MB, mostly music). The page needs a web server (opening the file directly does not work), shows a "click to start" layer (browsers only allow sound and keyboard focus after a click) and keeps high scores and options in the browser (IndexedDB). The page is `web/shell.html`. `#nostart` at the end of the address skips the click layer and runs the game on a plain timer, for automated checks in headless browsers. The tools (`map2c`, `mapview`) are compiled to JavaScript in this build and run under Node.js during the build.
 
-### SNES build (Linux or WSL)
+### SNES build
 
-Needs a superdevkit home (see *superdevkit*) and gcc. The script compiles the game's converters `map2c` and `gfx2c` with gcc into `build/hosttools`, again when their sources change (`CC=<compiler>` picks another compiler, `HOSTTOOLS=<dir>` ready-made tools, for example `build/tools/Debug` of a CMake build):
+Needs a superdevkit home (see *superdevkit*); dampf brings its own preprocessor, assembler and linker. The script compiles the game's converters `map2c` and `gfx2c` with the host's C compiler (`cc`) into `build/hosttools`, again when their sources change (`CC=<compiler>` picks another compiler, `HOSTTOOLS=<dir>` ready-made tools, for example `build/tools/Debug` of a CMake build). On Windows it runs in Git Bash with the tools of the CMake build:
 
 ```bash
 ./build_snes.sh                 # or ./build_snes.sh --plan, --verbose: options go to superdevkit build
+HOSTTOOLS=build/tools/Debug ./build_snes.sh     # Windows, Git Bash
 ```
 
-The result is `build/snes/blubberblasen.sfc`, a 512 KB LoROM image for an emulator (Mesen for exact timing) or a flash cartridge, with `blubberblasen.dbg` next to it, which lets Mesen show the C source and the globals, and `blubberblasen.timing.txt`, the best and worst case of every function in CPU cycles. `build_snes.sh` converts the levels and graphics as plain C (`build/data`) and calls `superdevkit build snes`, which does the rest as `superdevkit.toml` says (ADR-0009): it converts the sound effects and writes `music.h` into `build/gen`, and dampf compiles the game, the data and the kit's library for the SNES, `lib/snes`: its start-up, the kit's splash screen and the main loop that calls `game_init`, `game_tick` and `game_vblank`. Options of `build_snes.sh` go to `superdevkit build` (`--verbose`, `--plan`). The game code is the same as on the PC. The sound samples are uploaded to the sound chip in `game_init`, about two seconds of black screen after the kit's splash. The cartridge has 128 bytes of battery-backed save RAM for the high scores and options. No music yet (the kit plays none on the SNES so far).
+The result is `build/snes/blubberblasen.sfc`, a 512 KB LoROM image for an emulator (Mesen for exact timing) or a flash cartridge, with `blubberblasen.dbg` next to it, which lets Mesen show the C source and the globals, and `blubberblasen.timing.txt`, the best and worst case of every function in master cycles (357,368 a frame). `build_snes.sh` converts the levels and graphics as plain C (`build/data`) and calls `superdevkit build snes`, which does the rest as `superdevkit.toml` says (ADR-0009): it converts the sound effects and writes `music.h` into `build/gen`, and dampf compiles the game, the data and the kit's library for the SNES, `lib/snes`: its start-up, the kit's splash screen and the main loop that calls `game_init`, `game_tick` and `game_vblank`. Options of `build_snes.sh` go to `superdevkit build` (`--verbose`, `--plan`). The game code is the same as on the PC. The sound samples are uploaded to the sound chip in `game_init`, about two seconds of black screen after the kit's splash. The cartridge has 128 bytes of battery-backed save RAM for the high scores and options. No music yet: the SNES plays only songs made in Krautrecker, and the game's tracks are mp3 files.
 
 **The ROM against the PC.** `snescheck` plays the game on Rachael as the kit's main loop plays the ROM (seed 0, no save RAM, no debug switches) with a simple bot on pad 1, and writes the pads and the checksum of every tick (the sprite table and both tilemaps) as a recording in the kit's format. The kit's `dev/replay.sh` plays it on the ROM in dampf's emulator and names the first tick whose checksum differs:
 
@@ -197,11 +198,11 @@ build/Debug/snescheck.exe --ticks 3600 -o build/snes/check.txt      # or build/s
 <superdevkit home>/dev/replay.sh build/snes/blubberblasen.sfc build/snes/check.txt
 ```
 
-On both machines the game keeps the console's rhythm: `game_tick()` runs while the picture is drawn and only prepares; `game_vblank()` copies into VRAM and CGRAM in the vertical blank, within a budget. Rachael on the PC enforces this: writes outside the vertical blank or over about 5.7 KB are lost and counted, so tests notice them.
+On both machines the game keeps the console's rhythm: `game_tick()` runs while the picture is drawn and only prepares; `game_vblank()` copies the sprite table into OAM and the rest into VRAM and CGRAM in the vertical blank, within a budget. Rachael on the PC enforces this: writes outside the vertical blank or over about 6.2 KB are lost and counted, and so are register writes while the picture is drawn, so tests notice them.
 
 The game's line y is row y of the picture on both. The SNES draws row y from scanline y + 1 and never shows scanline 0, so `video.c` scrolls both backgrounds up by one line and writes a sprite's y as it is; HDMA's first table entry lands on row 0 by itself (measured in Mesen, ADR-0007).
 
-Sound effects work the same way on every platform (ADR-0008): the game asks for them with `sdevkit_sfx_play`, superdevkit chooses the voices, and on the PC and in the browser Rachael's model of the SNES's sound chip plays them through raylib, the same samples the console plays. The music (mp3) plays on the PC and in the browser; the game asks for it with `sdevkit_music_play`, and the SNES plays none yet (ADR-0009).
+Sound effects work the same way on every platform (ADR-0008): the game asks for them with `sdevkit_sfx_play`, superdevkit chooses the voices, and on the PC and in the browser Rachael's model of the SNES's sound chip plays them through raylib, the same samples the console plays. The music (mp3) plays on the PC and in the browser; the game asks for it with `sdevkit_music_play`, and the SNES plays none, since it plays only Krautrecker's songs (ADR-0009).
 
 ### Desktop from superdevkit (Linux, Windows)
 

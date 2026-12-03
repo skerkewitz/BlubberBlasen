@@ -447,3 +447,33 @@ Behaviour: unchanged. The kit's web build already plays the game: 3,600 ticks of
 (`build/snes/check.txt`) in headless Chromium with every checksum the PC's, 626 KB of
 WebAssembly without `--debug`. Only this is open before the CMake web build, `web/shell.html`
 and the Emscripten parts of `platform_raylib.c` can go.
+
+## 16. A clone on Windows gives the kit's shell scripts CRLF line ends (2026-12-03)
+
+The game now builds on Windows with a clone of the kit at `v0.10.2` (`gradlew.bat installDist`).
+Git for Windows sets `core.autocrlf=true` by default, so the clone writes the kit's `*.sh` files
+with CRLF, and `installDist` copies them that way: `<home>/dev/replay.sh` stops in Git Bash at
+`set -e` followed by a carriage return. The kit's `.gitattributes` fixes the line ends of `apmw`
+and `apmw.cmd` only. A line `*.sh text eol=lf` would keep every shell script runnable whatever the
+clone's setting. Until then the game runs the one Java command of `replay.sh` by hand
+(`java -cp "<home>/java/*" dampf.emu.ExampleCheck <rom> <check.txt>`). I did not check whether the
+release zips are affected.
+
+Behaviour: unchanged.
+
+## 17. Rachael crashes in `sdevkit_sfx_init` unless `sdevkit__reset` ran first (2026-12-03)
+
+Up to 0.8.0 a program could call `game_init` on Rachael's state as the C runtime leaves it (all
+zeros), and the game's `test_game` and `test_replay` did. Since the effects run through the
+driver on Rachael's SPC700, `sdevkit_sfx_init` calls the SPC700's bus, whose callbacks only
+`sdevkit__apu_reset` (through `sdevkit__reset`) sets, so the program dies with an access
+violation and no message. The game's tests now call `sdevkit__reset` first, as the frontends do.
+Either the bus could be set up statically, or `sdevkit_sfx_init` could stop with a message
+("call sdevkit__reset first") when it finds the APU not powered on.
+
+Behaviour: unchanged once `sdevkit__reset` runs.
+
+## 18. MSVC warns in `lib/rachael/spc700.c` (2026-12-03)
+
+`superdevkit build win64` reports `spc700.c(463): warning C4018: '>=': signed/unsigned mismatch`.
+It is the only warning of the kit's sources in that build.

@@ -22,9 +22,9 @@
  * (GameState, the round, the bubbles, enemies and items in use, bit i: player i's vacuum is on), to put a ROM's measurements per tick in
  * context.
  *
- * --sound FILE writes every write to Rachael's sound chip (the S-DSP) as the kit's desktop
- * frontend writes sound.txt: "init RR VV" for those of game_init, then "aram H" (the hash of the
- * bytes uploaded to the audio RAM), then "T RR VV" for those after tick T. dampf's emulator
+ * --sound FILE writes what the game sends Rachael's sound driver as the kit's desktop frontend
+ * writes sound.txt: "init RR VV" (a write to the S-DSP) for those of game_init, then "aram H" (the
+ * hash of the bytes uploaded to the audio RAM), then "T RR VV" for those after tick T. dampf's emulator
  * records the same of the ROM (dampf.emu.ExampleCheck), so the two can be compared line by line.
  */
 
@@ -46,14 +46,15 @@ static const struct { const char *name; uint16_t bit; } BUTTONS[] = {
 static uint8_t want_cpu;
 
 static FILE *sound;                        /* --sound */
-static long sound_tick = -1;               /* the tick a DSP write belongs to; -1: game_init */
+static long sound_tick = -1;               /* the tick a message belongs to; -1: game_init */
 
-static void log_dsp(uint8_t reg, uint8_t value)
+/* What the game sends the sound driver ("RR VV" a write to the S-DSP, "play", "stop", "load ..."). */
+static void log_sound(const char *sent)
 {
     if (sound_tick < 0) {
-        fprintf(sound, "init %02x %02x\n", reg, value);
+        fprintf(sound, "init %s\n", sent);
     } else {
-        fprintf(sound, "%ld %02x %02x\n", sound_tick, reg, value);
+        fprintf(sound, "%ld %s\n", sound_tick, sent);
     }
 }
 
@@ -152,7 +153,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "snescheck: cannot write %s\n", sound_path);
             return 1;
         }
-        sdevkit__sound.log = log_dsp;
+        sdevkit__sound.log = log_sound;
     }
     game_init(0);
     if (sound != NULL) {

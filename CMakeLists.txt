@@ -280,6 +280,7 @@ if(BB_DEBUG_SWITCHES)
 
     add_executable(test_replay tests/test_replay.c)
     target_link_libraries(test_replay PRIVATE replay)
+    target_include_directories(test_replay PRIVATE ${RACHAEL_INCLUDE})   # sdevkit__reset
     add_test(NAME replay COMMAND test_replay)
     # Stored recordings must still play the same game. One fails after a
     # change to the game's rules: record it again (see README, "Recordings").

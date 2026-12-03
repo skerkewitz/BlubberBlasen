@@ -4,13 +4,13 @@ A Bubble Bobble-like game in C99 for the SNES and the PC (README.md first, then 
 docs/adr/). It is built with superdevkit (ADR-0007): the console API `sdevkit/snes.h`, Rachael
 (the kit's SNES in C) for the PC and web builds, dampf and the kit's `lib/snes` for the ROM.
 
-- The superdevkit home is `/home/tropper/develop_projects/superdevkit_main/build/install/superdevkit`
+- The superdevkit home is `D:/Develop/superdevkit_main/build/install/superdevkit`
   (`SUPERDEVKIT_HOME`, in `superdevkit.env`): a separate clone of the kit's `main`, pinned to a
-  release tag (now v0.8.0) and built with
-  `./gradlew installDist`. Use only what a release holds (ADR 41 of the kit), as an end user would;
-  what the game needs and a release lacks goes into `docs/kit-findings.md`. Never build or edit
-  there; to move to a newer version: `git fetch`, check out the new release tag,
-  `./gradlew installDist`, run the replay check. `/home/tropper/develop_projects/superdevkit` is
+  release tag (now v0.10.2) and built with `gradlew.bat installDist` (`JAVA_HOME` a JDK 25).
+  Use only what a release holds (ADR 41 of the kit), as an end user would; what the game needs
+  and a release lacks goes into `docs/kit-findings.md`. Never build or edit there; to move to a
+  newer version: `git fetch`, check out the new release tag, `gradlew.bat installDist`, run the
+  replay check. `/home/tropper/develop_projects/superdevkit` is
   the kit's development checkout (`develop`, another agent works there, may be broken): do not
   use it. Change the kit only when the user asks.
 - Before writing game code for the SNES, read the kit's guides in that home: `lib/C_STYLE.md`

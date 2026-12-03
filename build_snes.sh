@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the SNES ROM with superdevkit (ADR-0007, ADR-0009), in Linux or WSL:
+# Builds the SNES ROM with superdevkit (ADR-0007, ADR-0009), in Linux, WSL or Git Bash:
 #
 #   ./build_snes.sh [--verbose | --plan | ...]   the ROM; options go to superdevkit build
 #   ./build_snes.sh --data                       only the level and graphics data (build/data),

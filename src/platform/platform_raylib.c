@@ -57,8 +57,9 @@ static long      ticks_total;   /* game ticks run so far */
  * The game plays its effects through superdevkit (sdevkit_sfx_play, ADR-0008),
  * on the SNES and on Rachael alike. After each tick's game_vblank,
  * sdevkit__sfx_frame starts the effects it asked for, as the kit's main loop
- * does on the SNES; then the tick's samples of the S-DSP (32 kHz, stereo) go
- * into a FIFO that raylib's audio stream empties. A tick makes 32000 / 60 of
+ * does on the SNES; then the tick's samples (32 kHz, stereo) of the kit's sound
+ * driver on Rachael's SPC700 and S-DSP go into a FIFO that raylib's audio
+ * stream empties. A tick makes 32000 / 60 of
  * them, the frontend's tick rate, so that the stream neither runs dry nor
  * fills up (as the kit's desktop frontend does). */
 #define AUDIO_CHUNK 1024                    /* frames the stream asks for at a time */
@@ -82,7 +83,7 @@ static void sfx_tick(void)
     if (!sfx_on || sfx_skip) {
         return;
     }
-    sdevkit__dsp_render(buf, n);
+    sdevkit__sound_render(buf, n);   /* her SPC700 runs the driver, which plays the effects on the DSP */
     if (sfx_fifo_n + n > FIFO_FRAMES) {     /* behind (a stall): the oldest go */
         unsigned drop = sfx_fifo_n + n - FIFO_FRAMES;
         memmove(sfx_fifo, sfx_fifo + drop * 2, (sfx_fifo_n - drop) * 2 * sizeof sfx_fifo[0]);
@@ -1414,7 +1415,7 @@ static void game_step(void)
         shown_pad[1] = pad[1];
         sdevkit__dbg_nboxes = 0;   /* the boxes for the kit's debug view, which this frontend does not show */
         game_tick(pad);
-        sdevkit__vblank();   /* the frame is done: OAM shadow to OAM */
+        sdevkit__vblank();   /* the frame is done: the vertical blank starts */
         game_vblank();   /* the uploads, in the vertical blank */
         sfx_tick();
         if (replay_after_tick(&player, (uint32_t)ticks_total) && !desync_said) {
@@ -1447,7 +1448,7 @@ static void game_step(void)
 #endif
     sdevkit__dbg_nboxes = 0;   /* the boxes for the kit's debug view, which this frontend does not show */
     game_tick(pad);
-    sdevkit__vblank();   /* the frame is done: OAM shadow to OAM */
+    sdevkit__vblank();   /* the frame is done: the vertical blank starts */
     game_vblank();     /* the uploads, in the vertical blank */
     sfx_tick();
 #ifdef BB_REPLAY

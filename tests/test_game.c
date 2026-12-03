@@ -2695,7 +2695,9 @@ static int window_effect(void)
     }
     settle_video();
     sdevkit__render(pic_a);
-    sdevkit_set_color_effect(SDEVKIT_CM_NEVER_ENABLE, 0);
+    sdevkit__vblank();
+    sdevkit_reg_write(SDEVKIT_PPU_CGWSEL, SDEVKIT_CM_NEVER_ENABLE);
+    sdevkit_reg_write(SDEVKIT_PPU_CGADSUB, 0);
     sdevkit__render(pic_b);
     for (y = 0; y < SDEVKIT__H; y++) {
         for (x = 0; x < SDEVKIT__W; x++) {
@@ -2743,12 +2745,14 @@ static void test_video_vacuum_glow(void)
     CHECK(n > 100, "the vacuum glow brightens the room (%d pixels changed)", n);
 }
 
-/* The SNES palette (OAM attribute bits 1..3) of the sprite the game drew at x, y. */
+/* The SNES palette (OAM attribute bits 1..3) of the sprite the game drew at x, y, once
+ * game_vblank has copied the sprite table into OAM. */
 static int oam_palette_at(uint8_t x, uint8_t y)
 {
     const uint8_t *o;
     int i;
     sdevkit__vblank();
+    game_vblank();
     o = sdevkit__oam();
     for (i = 0; i < 128; i++) {
         if (o[i * 4] == x && o[i * 4 + 1] == y) {
@@ -2851,6 +2855,7 @@ static void test_debug_goto_round(void)
 
 int main(void)
 {
+    sdevkit__reset();   /* power on, as the frontends do: the sound runs on Rachael's SPC700 */
     game_debug_skip_story(1);
     const char *t = getenv("BB_TRACE");
     trace = t ? strtoul(t, 0, 10) : 0;

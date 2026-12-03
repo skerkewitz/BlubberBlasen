@@ -14,7 +14,7 @@
 #include <string.h>
 
 #include "replay/replay.h"
-#include "sdevkit/snes.h"
+#include "rachael.h"   /* sdevkit__reset; with sdevkit/snes.h */
 
 static int failures;
 
@@ -210,6 +210,7 @@ static int check_recordings(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    sdevkit__reset();   /* power on, as the frontends do: the sound runs on Rachael's SPC700 */
     if (argc > 1) {
         return check_recordings(argc, argv);
     }
