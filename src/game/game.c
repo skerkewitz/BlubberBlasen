@@ -1364,7 +1364,6 @@ static void build_oam(void)
 void game_init(uint16_t seed)
 {
     video_init();
-    sdevkit_sfx_init(&sfx_bank);   /* with the screen off: on the SNES the samples take about 2 s */
     rng = seed ? seed : 0xACE1u;
     g_frame = 0;
     g_freeze = 0;
@@ -1389,6 +1388,9 @@ void game_init(uint16_t seed)
     enter_title();
     build_oam();
     build_windows();
+    /* the title on screen first: on the SNES the samples take about 2 s, and the picture stays */
+    video_first_picture();
+    sdevkit_sfx_init(&sfx_bank);
 #ifdef BB_DEBUG
     debug_register((uint8_t)(boss_level + 1));
 #endif

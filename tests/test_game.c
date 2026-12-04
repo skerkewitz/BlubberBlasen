@@ -2826,6 +2826,20 @@ static void test_video_consistency(void)
     CHECK(g_video_missing == 0, "%u sprites were drawn with a cell that is not in the sprite sheet", g_video_missing);
 }
 
+/* game_init leaves the whole title on the screen, so that it stands there while the sound's
+ * samples go up at its end (on the SNES about two seconds; before, the screen was black then
+ * and came on in the first vertical blank). Rachael cannot show the order inside game_init: she
+ * writes the samples straight into the audio RAM. */
+static void test_video_title_at_init(void)
+{
+    sdevkit__reset();   /* a start from power on */
+    game_init(5);
+    CHECK(sdevkit__reg(SDEVKIT_PPU_INIDISP) == 15, "the screen is on at full brightness after game_init (INIDISP %02x)",
+          sdevkit__reg(SDEVKIT_PPU_INIDISP));
+    CHECK(!video_pending(), "the whole title is uploaded in game_init");
+    CHECK(video_check_maps() == 0, "VRAM holds the title's maps after game_init");
+}
+
 static void test_debug_goto_round(void)
 {
     DebugObject objs[64];
@@ -2918,6 +2932,7 @@ int main(void)
     test_video_round_intro_box();
     test_video_vacuum_glow();
     test_video_palettes();
+    test_video_title_at_init();
     test_video_consistency();
     test_cpu_rooms();
     test_determinism_and_play();

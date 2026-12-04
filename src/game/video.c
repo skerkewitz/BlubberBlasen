@@ -736,12 +736,34 @@ static void upload(void)
             used = (uint16_t)(used + 64);
         }
     }
+}
 
+void video_vblank(void)
+{
+    upload();
     /* the screen goes on once the first picture is complete, here in the vertical blank */
     if (!screen_on) {
         sdevkit_reg_write(SDEVKIT_PPU_INIDISP, 15);
         screen_on = 1;
     }
+}
+
+/* The first picture at once, from game_init: video_frame's preparation, then everything
+ * uploaded with the screen still off, where every copy fits, and the screen on. So the title
+ * stands on the screen while the sound's samples go up (about two seconds on the SNES) instead
+ * of a black screen. It names nothing for the tick's checksum, which starts after game_init. */
+void video_first_picture(void)
+{
+    regs.scroll_y = g_scroll_y;
+    build_windows();
+    build_hud_line();
+    hdma_ready = 1;
+    do {
+        stage_rows();
+        upload();
+    } while (video_pending());
+    sdevkit_reg_write(SDEVKIT_PPU_INIDISP, 15);
+    screen_on = 1;
 }
 
 /* Nothing waits for a vertical blank (tests: the picture is complete). */

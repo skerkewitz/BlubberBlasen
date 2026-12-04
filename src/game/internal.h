@@ -359,6 +359,7 @@ void     video_window_done(uint16_t after, uint8_t to);
 const Sprite *video_sprite_list(void);   /* the game's own list of this frame's sprites (game_oam) */
 #endif
 void     video_vblank(void);                             /* in the vertical blank: upload (game_vblank) */
+void     video_first_picture(void);                      /* game_init: the whole picture, then the screen on */
 uint8_t  video_pending(void);                            /* something still waits for a vertical blank */
 void     video_tileset(uint8_t page, uint8_t tileset);   /* level_load: the page's room tiles */
 void     video_title(void);                              /* the title logo's tiles */
