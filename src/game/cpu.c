@@ -86,8 +86,10 @@ static const char *const act_name[ACT_COUNT] = {
 };
 #endif
 
+/* The predicted top-left in pixels, x of each sample, then y (xy[SAMPLES + k]): one array,
+ * since dampf reaches an array field by a variable index directly only at the struct's start. */
 typedef struct {
-    int16_t x[SAMPLES], y[SAMPLES];   /* predicted top-left, pixels */
+    int16_t xy[2 * SAMPLES];
     uint8_t reach;                    /* extra size (the boss is big) */
 } Danger;
 
@@ -451,16 +453,16 @@ static void add_danger(uint16_t x, uint16_t y, fx8_8 vx, fx8_8 vy, uint8_t reach
     int16_t py = (int16_t)PX(y);
     /* v * t fits 16 bits (|v| <= 3 px, t <= 26 frames): the same values as in 32 bits */
 #define AHEAD(v, t) ((int16_t)((v) * (t)) >> 8)
-    d->x[0] = (int16_t)(px + AHEAD(vx, SAMPLE_0));
-    d->x[1] = (int16_t)(px + AHEAD(vx, SAMPLE_1));
-    d->x[2] = (int16_t)(px + AHEAD(vx, SAMPLE_2));
-    d->x[3] = (int16_t)(px + AHEAD(vx, SAMPLE_3));
-    d->x[4] = (int16_t)(px + AHEAD(vx, SAMPLE_4));
-    d->y[0] = (int16_t)(py + AHEAD(vy, SAMPLE_0));
-    d->y[1] = (int16_t)(py + AHEAD(vy, SAMPLE_1));
-    d->y[2] = (int16_t)(py + AHEAD(vy, SAMPLE_2));
-    d->y[3] = (int16_t)(py + AHEAD(vy, SAMPLE_3));
-    d->y[4] = (int16_t)(py + AHEAD(vy, SAMPLE_4));
+    d->xy[0] = (int16_t)(px + AHEAD(vx, SAMPLE_0));
+    d->xy[1] = (int16_t)(px + AHEAD(vx, SAMPLE_1));
+    d->xy[2] = (int16_t)(px + AHEAD(vx, SAMPLE_2));
+    d->xy[3] = (int16_t)(px + AHEAD(vx, SAMPLE_3));
+    d->xy[4] = (int16_t)(px + AHEAD(vx, SAMPLE_4));
+    d->xy[SAMPLES + 0] = (int16_t)(py + AHEAD(vy, SAMPLE_0));
+    d->xy[SAMPLES + 1] = (int16_t)(py + AHEAD(vy, SAMPLE_1));
+    d->xy[SAMPLES + 2] = (int16_t)(py + AHEAD(vy, SAMPLE_2));
+    d->xy[SAMPLES + 3] = (int16_t)(py + AHEAD(vy, SAMPLE_3));
+    d->xy[SAMPLES + 4] = (int16_t)(py + AHEAD(vy, SAMPLE_4));
 #undef AHEAD
 }
 
@@ -485,24 +487,24 @@ static void add_coming_shot(const Enemy *e)
     for (uint8_t k = 0; k < SAMPLES; k++) {
         int16_t t = (int16_t)sample_t[k] - in;
         if (t < 0) {
-            d->x[k] = NOT_YET;
-            d->y[k] = NOT_YET;
+            d->xy[k] = NOT_YET;
+            d->xy[SAMPLES + k] = NOT_YET;
             continue;
         }
         /* speed * t by a constant speed (fits 16 bits: t <= 26), then the
          * direction as a sign: the same as (dir * speed * t) >> 8 */
         switch (e->type) {
         case ENEMY_TYPE_THROWER:
-            d->x[k] = (int16_t)(x0 + (signed_by(dir, (int16_t)(t * ROCK_SPEED)) >> 8));
-            d->y[k] = y0;
+            d->xy[k] = (int16_t)(x0 + (signed_by(dir, (int16_t)(t * ROCK_SPEED)) >> 8));
+            d->xy[SAMPLES + k] = y0;
             break;
         case ENEMY_TYPE_SPITTER:
-            d->x[k] = (int16_t)(x0 + (signed_by(dir, (int16_t)(t * SPIT_SPEED)) >> 8));
-            d->y[k] = y0;
+            d->xy[k] = (int16_t)(x0 + (signed_by(dir, (int16_t)(t * SPIT_SPEED)) >> 8));
+            d->xy[SAMPLES + k] = y0;
             break;
         default:
-            d->x[k] = x0;
-            d->y[k] = (int16_t)(y0 + ((int16_t)(t * DOWN_SHOT_SPEED) >> 8));
+            d->xy[k] = x0;
+            d->xy[SAMPLES + k] = (int16_t)(y0 + ((int16_t)(t * DOWN_SHOT_SPEED) >> 8));
             break;
         }
     }
@@ -549,45 +551,50 @@ static void predict_dangers(void)
     }
 }
 
+/* The smallest room (px beyond a touch) to any danger at look-ahead sample k
+ * for a player at ox, oy, or best if that is smaller. Later predictions are
+ * less certain and get more slack (t / 2). */
+static int16_t room_at(int16_t ox, int16_t oy, uint8_t k, int16_t best)
+{
+    const Danger *end = &dangers[danger_count];
+    int16_t slack = (int16_t)(sample_t[k] >> 1);
+
+    if (ox < BODY_MIN_CX - 8) ox = BODY_MIN_CX - 8;
+    if (ox > BODY_MAX_CX - 8) ox = BODY_MAX_CX - 8;
+    for (const Danger *d = dangers; d < end; d++) {
+        int16_t ddx = dist16(ox, d->xy[k]);
+        int16_t ddy = dist16(oy, d->xy[SAMPLES + k]);
+        int16_t dd = (int16_t)((ddx > ddy ? ddx : ddy) - TOUCH_DIST - d->reach + slack);
+        if (dd < best) {
+            best = dd;
+        }
+    }
+    return best;
+}
+
 /* Smallest room (px beyond a touch) to any danger over the first
- * `samples` look-ahead times, if the player did `act`. Later predictions
- * are less certain and get more slack (t / 2). Frames invulnerable from a
- * dash (the dash and DASH_GRACE after it) do not count. */
+ * `samples` look-ahead times (at least one), if the player did `act`. Frames
+ * invulnerable from a dash (the dash and DASH_GRACE after it) do not count. */
 static int16_t evaluate(const Player *p, uint8_t act, uint8_t samples)
 {
     int16_t best = 0x7FFF;
+    if (danger_count == 0) {
+        return best;
+    }
     int8_t dir = (int8_t)(act == ACT_LEFT || act == ACT_JUMP_LEFT || act == ACT_DASH_LEFT ? -1 :
                           act == ACT_RIGHT || act == ACT_JUMP_RIGHT || act == ACT_DASH_RIGHT ? 1 : 0);
-    uint8_t jump = (uint8_t)(act >= ACT_JUMP && act <= ACT_JUMP_RIGHT && p->on_ground);
-    uint8_t dash = (uint8_t)(act >= ACT_DASH_LEFT);
+    int16_t px = (int16_t)PX(p->x), py = (int16_t)PX(p->y);
 
+    if (act >= ACT_DASH_LEFT) {
+        /* Invulnerable for the whole look-ahead (every sample is within
+         * DASH_FRAMES + DASH_GRACE), so what counts is where the dash
+         * ends: that spot against the furthest prediction. */
+        return room_at((int16_t)(px + signed_by(dir, DASH_REACH)), py, (uint8_t)(samples - 1), best);
+    }
+    uint8_t jump = (uint8_t)(act >= ACT_JUMP && p->on_ground);
     for (uint8_t k = 0; k < samples; k++) {
-        int16_t t = sample_t[k];
-        int16_t ox, oy = (int16_t)PX(p->y);
-        if (dash) {
-            /* Invulnerable for the whole look-ahead (every sample is within
-             * DASH_FRAMES + DASH_GRACE), so what counts is where the dash
-             * ends: that spot against the furthest prediction. */
-            if (k != samples - 1) {
-                continue;
-            }
-            ox = (int16_t)(PX(p->x) + signed_by(dir, DASH_REACH));
-        } else {
-            ox = (int16_t)(PX(p->x) + signed_by(dir, walk_px[k]));
-        }
-        if (jump) {
-            oy = (int16_t)(oy - rise_px[k]);
-        }
-        if (ox < BODY_MIN_CX - 8) ox = BODY_MIN_CX - 8;
-        if (ox > BODY_MAX_CX - 8) ox = BODY_MAX_CX - 8;
-        for (uint8_t i = 0; i < danger_count; i++) {
-            int16_t ddx = dist16(ox, dangers[i].x[k]);
-            int16_t ddy = dist16(oy, dangers[i].y[k]);
-            int16_t dd = (int16_t)((ddx > ddy ? ddx : ddy) - TOUCH_DIST - dangers[i].reach + (t >> 1));
-            if (dd < best) {
-                best = dd;
-            }
-        }
+        int16_t oy = jump ? (int16_t)(py - rise_px[k]) : py;
+        best = room_at((int16_t)(px + signed_by(dir, walk_px[k])), oy, k, best);
     }
     return best;
 }
@@ -666,7 +673,7 @@ uint8_t game_debug_cpu_view(DebugBox *out, uint8_t max, const char **action)
     uint8_t n = 0;
     for (uint8_t i = 0; i < danger_count; i++) {
         for (uint8_t k = 0; k < SAMPLES && n < max; k++) {
-            int16_t x = dangers[i].x[k], y = dangers[i].y[k];
+            int16_t x = dangers[i].xy[k], y = dangers[i].xy[SAMPLES + k];
             if (x < 0 || x > SCREEN_W - 16 || y < 0 || y > SCREEN_H - 16) {
                 continue;
             }

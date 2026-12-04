@@ -477,3 +477,163 @@ Behaviour: unchanged once `sdevkit__reset` runs.
 
 `superdevkit build win64` reports `spc700.c(463): warning C4018: '>=': signed/unsigned mismatch`.
 It is the only warning of the kit's sources in that build.
+
+## 19. Game findings 5, 11 and 12 applied; an unchanged loop got slower (2026-12-03)
+
+The game took over three of the kit's findings for it, each with the same checksums on the PC,
+the ROM and the kit's desktop for 7,200 ticks solo and 7,200 with the CPU partner. Measured with
+`dampf.emu.ExampleProfile` over all of those ticks, master cycles a tick:
+
+| | Solo before | Solo after | CPU partner before | CPU partner after |
+| --- | ---: | ---: | ---: | ---: |
+| `oam_add` (finding 11) | 23,384 | 19,669 | 22,921 | 18,964 |
+| `evaluate` (finding 12) | – | – | 19,367 | 14,209 |
+| `predict_dangers` | – | – | 9,000 | 10,558 |
+| frames a tick | 1.100 | 1.096 | 1.221 | 1.194 |
+
+`oam_add` reads the sheet's slot as `gfx_sheet_slot[sheet][tile]` instead of an offset into one
+byte array: an offset past the first row indexes outside the inner array, which dampf now takes
+as undefined. It costs a byte swap and two masks a call more; the static worst case is 2,404
+(the finding: 2,382). Finding 5 shows the title during the sample upload (`video_first_picture`).
+
+`predict_dangers` got 1,558 slower although its own code is unchanged: the profile puts the
+cycles on the lines of its enemy and item loops (`prev_ex[i] = e->x`, the item scan), not on the
+danger writes. Only the `Danger` layout of change 3 causes it: with changes 1, 2 and 4 alone,
+`predict_dangers` stays at 9,000 and `evaluate` takes 17,237. The four changes together still
+win (24,767 against 26,237), so the game keeps them. Finding 20 traces the cause in dampf.
+
+## 20. dampf: an inlined callee's struct layout takes X and Y from the caller's loop (2026-12-03)
+
+With dampf 0.10.2, a change to the layout of a struct that only an inlined callee writes makes
+the loop around the call keep its loop variables in the frame instead of in X and Y. Nothing in
+the loop itself changes. In the game it costs `predict_dangers` 1,558 master cycles a tick
+(finding 19). A 144-line file shows it without the game: `docs/kit-bench/outer_loop.c` in the
+game's repository, cut down from `predict_dangers` in `src/game/cpu.c`.
+
+**The change in the source.** The CPU partner's look-ahead keeps the predicted positions of each
+danger in a struct. Game finding 12 moved x and y into one array, so that `evaluate` reaches
+them by a variable index at the struct's start:
+
+```c
+typedef struct { int16_t x[5], y[5]; uint8_t reach; } Danger;   /* before: d->x[k], d->y[k]     */
+typedef struct { int16_t xy[10];     uint8_t reach; } Danger;   /* after:  d->xy[k], d->xy[5 + k] */
+```
+
+The bytes are where they were: `y[k]` and `xy[5 + k]` both sit at offset 10 + 2k. The function
+that slows down has a loop over the 8 enemy slots. For an active enemy it calls `add_danger`
+and `add_coming_shot`, which dampf inlines. `add_coming_shot` writes a `Danger` in a loop over
+5 samples, but only while the enemy winds up a shot, which is rare. Every pass ends with
+`prev_ex[i] = e->x; prev_ey[i] = e->y;`:
+
+```c
+for (uint8_t i = 0; i < SLOTS; i++) {
+    const Enemy *e = &g_enemies[i];
+    if (e->active && !e->entering && !g_freeze) {
+        add_danger(e->x, e->y, (fx8_8)(e->x - prev_ex[i]), (fx8_8)(e->y - prev_ey[i]), 0);
+        add_coming_shot(e);
+    }
+    prev_ex[i] = e->x;
+    prev_ey[i] = e->y;
+}
+```
+
+**Inside the inlined callee the new layout helps, as intended.** A `y` store went from a 24-bit
+pointer (`sta [dampf_frame+22],y`) to `sta _dangers,y`. dampf's cycle annotations in the `.s`
+file, the same in the game and in the reduced file:
+
+| Line in `add_coming_shot` | `x[5], y[5]` | `xy[10]` |
+| --- | ---: | ---: |
+| `Danger *d = &dangers[danger_count++];` | 454 | 350 |
+| `d->reach = 0;` | 78 | 62 |
+| a `y` store of `y0` (thrower, spitter) | 246–250 | 96 |
+| the dropper's `y` store | 542–546 | 368 |
+
+**The loop around the call loses its registers.** With `x[5], y[5]` dampf keeps the byte
+offset of `e` in Y and `i * 2` in X for the whole loop. Where the inlined callee leaves, it
+reloads X from a spill slot on each exit edge (`ldx z:dampf_frame+6` before `jmp b6_endif`). A
+pass for an inactive enemy never touches the frame. The join block and the step:
+
+```
+b6_endif:
+        lda     _g_enemies+17,y     ; prev_ex[i] = e->x           80
+        sta     _prev_ex,x
+        lda     _g_enemies+19,y     ; prev_ey[i] = e->y           80
+        sta     _prev_ey,x
+        inx                         ; i++                         24
+        inx
+        clc                         ; e++                         54
+        tya
+        adc     #$0015
+        tay
+b1_for:
+        cpy     #$0094
+        bcc     b2_body
+```
+
+With `xy[10]` the two values live in frame slots for the whole loop. The join block reloads
+both, the steps go through A and back to the frame, and the loop head needs a `tay`:
+
+```
+b6_endif:
+        ldy     z:dampf_frame+0     ; prev_ex[i] = e->x          136
+        lda     _g_enemies+17,y
+        ldx     z:dampf_frame+2
+        sta     _prev_ex,x
+        lda     _g_enemies+19,y     ; prev_ey[i] = e->y           80
+        sta     _prev_ey,x
+        clc                         ; i++                         70
+        txa
+        adc     #$0002
+        sta     z:dampf_frame+2
+        clc                         ; e++                         42 + 28
+        tya
+        adc     #$0015
+        sta     z:dampf_frame+0
+b1_for:
+        cmp     #$0094
+        bcc     b2_body             ; b2_body starts with tay
+```
+
+A pass for an inactive enemy costs 350 master cycles before and 480 after, 130 or 37 % more. A
+pass for an active enemy pays 118 more at the join and 28 more where it sets up the call to
+`add_danger`. `predict_dangers` runs once a tick, so its 8 passes account for about 1,000 of the
+1,558. The item loop adds a little (16 passes, `const Item *it = &g_items[i]` from 54 to 58);
+the rest is not traced. The game's own `predict_dangers` shows exactly these numbers on these
+lines.
+
+**What triggers it, as far as the game could narrow it down:**
+
+- Without the call `add_coming_shot(e)`, both layouts compile the loop alike. The trigger is in
+  the inlined callee's body, which runs on a rare path.
+- The rest of the game's `predict_dangers` (the item, chaser and boss loops) is not needed.
+- In the game `add_danger` is a real call (four callers); in the reduced file it has one caller
+  and dampf inlines it. Both show the effect.
+- A first, smaller version did not show it: both layouts gave the same outer loop. It had a
+  smaller `Enemy`, no `add_danger`, and a callee without `shot_in` and without the `switch`.
+  Which of these parts is needed, the game did not narrow down.
+- Both builds keep the inner loop's index `k` in X, so the inlined loop does not visibly claim a
+  register that the outer loop had before. Why dampf decides differently is not visible from
+  the output.
+
+**What the game would expect.** How a rare inner path addresses its stores should not decide
+where the outer loop keeps its loop variables. The `x[5], y[5]` build shows the code dampf can
+make for the same loop: X and Y across the common path, reloads only on the edges that come back
+from the inlined callee.
+
+**For the game.** It keeps the change, because `evaluate` and `predict_dangers` together still
+cost less (24,767 against 26,237 master cycles a tick). It has no workaround: `lib/C_STYLE.md`
+names no way to keep dampf from inlining a function. With a fix, `predict_dangers` should go
+back to about 9,000, and the CPU partner would gain about 1,500 master cycles a tick.
+
+To reproduce, in `docs/kit-bench` of the game's repository:
+
+```sh
+dampf build --entry main -o split.sfc outer_loop.c
+dampf build --entry main -D ONE_ARRAY -o one.sfc outer_loop.c
+# compare the enemy loop of _predict in split.s and one.s (the lines prev_ex[i] = e->x and i++)
+```
+
+In the game itself: the ROM of the working tree on 2026-12-03 (`Danger` with `xy[10]`) against
+the same tree with `x[5], y[5]`, profiled with `dampf.emu.ExampleProfile` over the 7,200 ticks of
+`build/snes/check_cpu.txt` (`snescheck --ticks 7200 --cpu`): `predict_dangers` 10,558 against
+9,000.
