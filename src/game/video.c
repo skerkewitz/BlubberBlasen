@@ -345,11 +345,27 @@ static BB_FAST uint8_t sprites_added;      /* sprites drawn this frame (at most 
 static BB_FAST uint8_t sprites_filled;     /* OAM entries written this frame (those in the sheet) */
 static BB_FAST uint8_t later;              /* entries in tint_later */
 static uint8_t want6;                      /* the enemies' tint this frame asks for */
-static const uint8_t *slots;               /* the sheet's slot per cell */
 static uint8_t tint_later[MAX_SPRITES];       /* OAM entries whose palette waits for the frame's tints */
 static uint8_t tint_later_base[MAX_SPRITES];  /* and their palette class (OP_ENEMIES or OP_P1) */
 static uint8_t tint_later_pal[MAX_SPRITES];   /* and their logical palette */
 typedef char flip_bits_are_the_snes[SPR_ATTR_FLIP_Y == 0x80u && SPR_ATTR_FLIP_X == 0x40u ? 1 : -1];
+
+/* The palette bits of an entry (attribute bits 1..3) for the two palette classes whose SNES
+ * palette depends on the logical one, by logical palette: sprite_palette as a table. TINTED: the
+ * palette waits for the frame's tints (video_sprites_end). The other classes' bits are even, so
+ * none of them is TINTED. */
+#define TINTED 0xFFu
+#define PAL_BITS(op) ((uint8_t)((op) << 1))
+typedef char pal_order[PAL_NONE == 0 && PAL_RED == 1 && PAL_P2 == 3 && PAL_YELLOW == 4 && PAL_ORANGE == 6 &&
+                       PAL_GREY == 7 && SPR_ATTR_PAL_MASK >> SPR_ATTR_PAL_SHIFT == 7 ? 1 : -1];
+static const uint8_t p1_bits[8] = {
+    PAL_BITS(OP_P1), PAL_BITS(OP_P1), PAL_BITS(OP_P1), PAL_BITS(OP_P2),
+    TINTED, PAL_BITS(OP_P1), TINTED, PAL_BITS(OP_PLAYER_GREY)
+};
+static const uint8_t enemy_bits[8] = {
+    PAL_BITS(OP_ENEMIES), PAL_BITS(OP_ENEMIES_RED), PAL_BITS(OP_ENEMIES), PAL_BITS(OP_ENEMIES),
+    TINTED, PAL_BITS(OP_ENEMIES), PAL_BITS(OP_ENEMIES), TINTED
+};
 #ifdef BB_DEBUG
 static Sprite sprite_list[MAX_SPRITES];
 static uint8_t sprite_list_prev = MAX_SPRITES;   /* entries used last frame; all before the first */
@@ -367,11 +383,51 @@ void video_sprites_begin(void)
         sheet = s;   /* the sprites below already refer to it; its rows follow in the vertical blanks */
         sheet_rows_left = (uint8_t)(gfx_sheet_bytes[s] >> 10);
     }
-    slots = gfx_sheet_slot[sheet];
     sprites_added = 0;
     sprites_filled = 0;
     later = 0;
     want6 = GFX_TINT_NONE;
+}
+
+/* The entry of a sprite in the sheet's slot, with these palette bits; 0 if the cell is not in
+ * the sheet. The entry's number is taken before the stores (dampf then keeps it). */
+static uint8_t put_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr, uint8_t bits)
+{
+    uint8_t slot = gfx_sheet_slot[sheet][tile];
+    if (slot == 0xFF) {
+#ifdef BB_DEBUG
+        g_video_missing++;
+#endif
+        return 0;
+    }
+    uint16_t name = (uint16_t)(((slot & 7u) << 1) | ((uint16_t)(slot >> 3) << 5));
+    uint8_t n = sprites_filled++;
+    uint8_t *o = oam + ((uint16_t)n << 2);
+    o[0] = x;
+    o[1] = y;
+    o[2] = (uint8_t)name;
+    o[3] = (uint8_t)((attr & (SPR_ATTR_FLIP_Y | SPR_ATTR_FLIP_X)) | ((uint8_t)SPR_PRIORITY << 4) | bits |
+                     ((name >> 8) & 1u));
+    return 1;
+}
+
+/* A sprite whose palette waits for the frame's tints: palette 0 now, noted for
+ * video_sprites_end. An enemy asks for its tint even if its cell is missing. */
+static void add_tinted(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr, uint8_t base, uint8_t pal)
+{
+    if (base == OP_ENEMIES) {
+        if (pal == PAL_GREY) {
+            want6 = GFX_TINT_GREY;
+        } else if (want6 == GFX_TINT_NONE) {
+            want6 = GFX_TINT_YELLOW;
+        }
+    }
+    if (put_sprite(x, y, tile, attr, 0)) {
+        tint_later[later] = (uint8_t)(sprites_filled - 1);
+        tint_later_base[later] = base;
+        tint_later_pal[later] = pal;
+        later++;
+    }
 }
 
 void oam_add(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr)
@@ -391,40 +447,12 @@ void oam_add(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr)
     sprites_added++;
     uint8_t base = gfx_cell_pal[tile];
     uint8_t pal = (uint8_t)((attr & SPR_ATTR_PAL_MASK) >> SPR_ATTR_PAL_SHIFT);
-    uint8_t tinted = 0;
-    if (base == OP_ENEMIES) {
-        if (pal == PAL_GREY) {
-            want6 = GFX_TINT_GREY;
-            tinted = 1;
-        } else if (pal == PAL_YELLOW) {
-            if (want6 == GFX_TINT_NONE) want6 = GFX_TINT_YELLOW;
-            tinted = 1;
-        }
-    } else if (base == OP_P1 && (pal == PAL_YELLOW || pal == PAL_ORANGE)) {
-        tinted = 1;
-    }
-    uint8_t slot = slots[tile];
-    if (slot == 0xFF) {
-#ifdef BB_DEBUG
-        g_video_missing++;
-#endif
+    uint8_t bits = base == OP_P1 ? p1_bits[pal] : base == OP_ENEMIES ? enemy_bits[pal] : PAL_BITS(base);
+    if (bits == TINTED) {
+        add_tinted(x, y, tile, attr, base, pal);
         return;
     }
-    if (tinted) {
-        tint_later[later] = sprites_filled;   /* its palette once the frame's tints are known */
-        tint_later_base[later] = base;
-        tint_later_pal[later] = pal;
-        later++;
-    }
-    uint16_t name = (uint16_t)(((slot & 7u) << 1) | ((uint16_t)(slot >> 3) << 5));
-    uint8_t palette = (uint8_t)(tinted ? 0 : sprite_palette(base, pal));   /* tinted: set in video_sprites_end */
-    uint8_t *o = oam + ((uint16_t)sprites_filled << 2);
-    o[0] = x;
-    o[1] = y;
-    o[2] = (uint8_t)name;
-    o[3] = (uint8_t)((attr & (SPR_ATTR_FLIP_Y | SPR_ATTR_FLIP_X)) | ((uint8_t)SPR_PRIORITY << 4) |
-                     ((uint8_t)palette << 1) | ((name >> 8) & 1u));
-    sprites_filled++;
+    (void)put_sprite(x, y, tile, attr, bits);
 }
 
 void video_sprites_end(void)
@@ -630,7 +658,7 @@ void video_frame(void)
 }
 
 /* Uploads what the last video_frame prepared (see the top of this file). */
-void video_vblank(void)
+static void upload(void)
 {
     uint16_t used = 0;
 
