@@ -7,20 +7,20 @@
 
 #include "game/internal.h"
 
-#define WALK_ACCEL    FX(0, 53)    /* 0.21 px/frame^2 */
-#define WALK_MAX      FX(0, 235)   /* 0.92 px/frame   */
-#define JUMP_SPEED    FX(2, 145)   /* 2.57 px/frame -> 42 px high */
-#define JUMP_CUT      FX(0, 217)   /* released jump button caps upward speed */
-#define GRAVITY_UP    FX(0, 20)
-#define GRAVITY_DOWN  FX(0, 80)
-#define MAX_FALL      FX(2, 0)
+#define WALK_ACCEL    SDEVKIT_FX8_8(0, 53)    /* 0.21 px/frame^2 */
+#define WALK_MAX      SDEVKIT_FX8_8(0, 235)   /* 0.92 px/frame   */
+#define JUMP_SPEED    SDEVKIT_FX8_8(2, 145)   /* 2.57 px/frame -> 42 px high */
+#define JUMP_CUT      SDEVKIT_FX8_8(0, 217)   /* released jump button caps upward speed */
+#define GRAVITY_UP    SDEVKIT_FX8_8(0, 20)
+#define GRAVITY_DOWN  SDEVKIT_FX8_8(0, 80)
+#define MAX_FALL      SDEVKIT_FX8_8(2, 0)
 
-#define WALK_ACCEL_SHOES FX(0, 80)
-#define WALK_MAX_SHOES   FX(1, 74)  /* 1.3 px/frame */
+#define WALK_ACCEL_SHOES SDEVKIT_FX8_8(0, 80)
+#define WALK_MAX_SHOES   SDEVKIT_FX8_8(1, 74)  /* 1.3 px/frame */
 #define RESCUE_FRAMES 420         /* 7 s in the rescue bubble */
 #define RESCUE_HELP_AGAIN (RESCUE_FRAMES / 3)   /* second call for help: 2/3 of the time is over */
-#define RESCUE_SPEED  FX(0, 90)
-#define DASH_SPEED    FX(4, 128)
+#define RESCUE_SPEED  SDEVKIT_FX8_8(0, 90)
+#define DASH_SPEED    SDEVKIT_FX8_8(4, 128)
 #define DASH_BUFFER   6           /* a dash pressed up to 6 frames too early still happens */
 #define DASH_EXTEND   48          /* how far a dash may run on to get out of a wall */
 #define SHOOT_DELAY   15
@@ -92,9 +92,10 @@ static uint8_t try_dash(Player *p, uint16_t pressed)
     }
     /* L dashes left, R dashes right, whatever the D-pad holds and whichever
      * way the player faces. Both in the same frame say nothing. */
-    if ((pressed & (PAD_L | PAD_R)) == PAD_L || (pressed & (PAD_L | PAD_R)) == PAD_R) {
+    if ((pressed & (SDEVKIT_KEY_L | SDEVKIT_KEY_R)) == SDEVKIT_KEY_L ||
+        (pressed & (SDEVKIT_KEY_L | SDEVKIT_KEY_R)) == SDEVKIT_KEY_R) {
         p->dash_buffer = DASH_BUFFER;
-        p->dash_buffer_dir = (int8_t)((pressed & PAD_L) ? -1 : 1);
+        p->dash_buffer_dir = (int8_t)((pressed & SDEVKIT_KEY_L) ? -1 : 1);
     }
     if (!p->dash_buffer) {
         return 0;
@@ -271,7 +272,7 @@ void player_enter_round(Player *p)
     p->shoot_pose = 0;
 }
 
-uint8_t players_entering(void)
+uint8_t players_entering()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (g_players[i].state == PS_ENTERING) {
@@ -281,7 +282,7 @@ uint8_t players_entering(void)
     return 0;
 }
 
-uint8_t players_in_game(void)
+uint8_t players_in_game()
 {
     uint8_t n = 0;
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
@@ -327,25 +328,25 @@ static void move_towards(uint16_t *v, uint8_t target)
 static void walk(Player *p, uint16_t pad)
 {
     uint8_t shoes = (uint8_t)((p->powers & (1u << POWER_SHOES)) != 0);
-    fx8_8 accel = shoes ? WALK_ACCEL_SHOES : WALK_ACCEL;
-    fx8_8 max = shoes ? WALK_MAX_SHOES : WALK_MAX;
+    sdevkit_fx8_8 accel = shoes ? WALK_ACCEL_SHOES : WALK_ACCEL;
+    sdevkit_fx8_8 max = shoes ? WALK_MAX_SHOES : WALK_MAX;
 
-    if (pad & PAD_LEFT) {
-        p->vx = (fx8_8)(p->vx - accel);
+    if (pad & SDEVKIT_KEY_LEFT) {
+        p->vx = (sdevkit_fx8_8)(p->vx - accel);
         if (p->vx < -max) {
-            p->vx = (fx8_8)-max;
+            p->vx = (sdevkit_fx8_8)-max;
         }
         p->facing_left = 1;
-    } else if (pad & PAD_RIGHT) {
-        p->vx = (fx8_8)(p->vx + accel);
+    } else if (pad & SDEVKIT_KEY_RIGHT) {
+        p->vx = (sdevkit_fx8_8)(p->vx + accel);
         if (p->vx > max) {
             p->vx = max;
         }
         p->facing_left = 0;
     } else if (p->vx > 0) {
-        p->vx = (fx8_8)(p->vx > accel ? p->vx - accel : 0);
+        p->vx = (sdevkit_fx8_8)(p->vx > accel ? p->vx - accel : 0);
     } else if (p->vx < 0) {
-        p->vx = (fx8_8)(p->vx < -accel ? p->vx + accel : 0);
+        p->vx = (sdevkit_fx8_8)(p->vx < -accel ? p->vx + accel : 0);
     }
 
     if (p->vx != 0) {
@@ -365,12 +366,12 @@ static void walk(Player *p, uint16_t pad)
 
 static void jump_and_fall(Player *p, uint16_t pad)
 {
-    uint8_t jump_held = (uint8_t)((pad & PAD_B) != 0);
+    uint8_t jump_held = (uint8_t)((pad & SDEVKIT_KEY_B) != 0);
 
     p->on_ground = level_on_ground(p->x, p->y);
     if (p->on_ground && p->vy >= 0) {
         if (jump_held) {
-            p->vy = (fx8_8)-JUMP_SPEED;
+            p->vy = (sdevkit_fx8_8)-JUMP_SPEED;
             p->on_ground = 0;
             if (g_count.jumps < 255) {
                 g_count.jumps++;
@@ -381,9 +382,9 @@ static void jump_and_fall(Player *p, uint16_t pad)
         }
     } else {
         if (!jump_held && p->vy < -JUMP_CUT) {
-            p->vy = (fx8_8)-JUMP_CUT;
+            p->vy = (sdevkit_fx8_8)-JUMP_CUT;
         }
-        p->vy = (fx8_8)(p->vy + (p->vy < 0 ? GRAVITY_UP : GRAVITY_DOWN));
+        p->vy = (sdevkit_fx8_8)(p->vy + (p->vy < 0 ? GRAVITY_UP : GRAVITY_DOWN));
         if (p->vy > MAX_FALL) {
             p->vy = MAX_FALL;
         }
@@ -407,7 +408,7 @@ static void jump_and_fall(Player *p, uint16_t pad)
 /* Holding Up aims both shots upward, from above the head. */
 static uint8_t aim(const Player *p, uint16_t pad, uint16_t *bx, uint16_t *by)
 {
-    if (pad & PAD_UP) {
+    if (pad & SDEVKIT_KEY_UP) {
         *bx = p->x;
         *by = (uint16_t)(p->y - TO_POS(12));
         return AIR_UP;
@@ -430,7 +431,7 @@ static void shoot(Player *p, uint16_t pad, uint16_t pressed)
     }
 
     /* X (the top face button) blows a push bubble (one at a time, free). */
-    if (pressed & PAD_X) {
+    if (pressed & SDEVKIT_KEY_X) {
         dir = aim(p, pad, &bx, &by);
         if (push_shoot(p->id, bx, by, dir)) {
             p->shoot_pose = SHOOT_POSE;
@@ -440,12 +441,12 @@ static void shoot(Player *p, uint16_t pad, uint16_t pressed)
 
     /* A (the right face button) puts a vacuum where the player is; it stays
      * there, also when placed mid-jump. */
-    if (pressed & PAD_A) {
+    if (pressed & SDEVKIT_KEY_A) {
         vacuum_start(p->id, p->x, p->y);
         sfx(SFX_VACUUM);
     }
 
-    uint8_t fire = (uint8_t)((pressed & PAD_Y) != 0);
+    uint8_t fire = (uint8_t)((pressed & SDEVKIT_KEY_Y) != 0);
     if (fire && p->shoot_cooldown == 0) {
         dir = aim(p, pad, &bx, &by);
         if (p->powers & POWER_BIT(POWER_GLOVE)) {
@@ -475,8 +476,8 @@ static void touch_bubbles(Player *p, uint16_t pad)
         if ((b->state != BS_FLOAT && b->state != BS_TRAPPED) || !overlap(p->x, p->y, b->x, b->y, w, h)) {
             continue;
         }
-        if (!p->dash && p->vy > 0 && (pad & PAD_B) && PX(p->y) + 8 <= PX(b->y)) {
-            p->vy = (fx8_8)-JUMP_SPEED;
+        if (!p->dash && p->vy > 0 && (pad & SDEVKIT_KEY_B) && PX(p->y) + 8 <= PX(b->y)) {
+            p->vy = (sdevkit_fx8_8)-JUMP_SPEED;
             sfx(SFX_JUMP);
         } else {
             bubble_pop(b, (int8_t)(p->facing_left ? -1 : 1), p->id);

@@ -1,9 +1,12 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)   # C_STANDARD 23
 project(BlubberBlasen C)
 
-set(CMAKE_C_STANDARD 99)
+# C23, as superdevkit builds its desktop and web versions (-std=c23, MSVC /std:clatest), but
+# only the forms every compiler of the game takes: MSVC has no bool keyword, nullptr, constexpr or
+# enums with a fixed type yet (docs/adr/0011-c23-the-portable-subset.md).
+set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-# Strict C99 (no compiler extensions) for the game code only, see below;
+# Strict C23 (no compiler extensions) for the game code only, see below;
 # raylib's web platform and our platform layer need the GNU extensions (EM_ASM).
 
 # --- raylib (platform layer only) -------------------------------------------

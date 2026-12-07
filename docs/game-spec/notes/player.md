@@ -4,7 +4,7 @@ Working notes of the reader who wrote part of the spec. Line numbers fit that ve
 
 
 Conventions: positions are the sprite's top-left, 8.8 fixed (PX(v) = integer pixel = v>>8). Player sprite 16x16, body 12 wide.
-"8.8 value" N means N/256 px (or px/frame). FX(i,f) = i*256+f. 60 ticks per second. Lines are in src/game/.
+"8.8 value" N means N/256 px (or px/frame). SDEVKIT_FX8_8(i,f) = i*256+f. 60 ticks per second. Lines are in src/game/.
 "pressed" = button edge this tick (down now, not down last tick); "pad" = held. CPU partner gets a synthetic pad (cpu.c) and goes through exactly the same code.
 
 ====================================================================
@@ -22,14 +22,14 @@ R5. player_start (player.c:38-59): ALIVE, on_ground=1, shoot cooldown/pose 0, in
 R6. Joining: lives = 3 (game.c:10,617). Max lives 9 (game.c:21). Extra life at 30,000 and 100,000 points (game.c:125-128, check_extra_lives game.c:775), once each per player (extends_given), +1 life only if lives < 9 (the extend counts as given even when at 9 lives), plays SFX_EXTRA.
 
 --- A2. Walking (player.c:327 walk) ---
-R7. Normal: acceleration 0.207 px/f^2 (WALK_ACCEL 8.8=53), max 0.918 px/f (235). Player 1 and 2 identical. Shoes power-up: acceleration 0.3125 (80), max 1.289 (330=FX(1,74)). player.c:10-11,18-19.
+R7. Normal: acceleration 0.207 px/f^2 (WALK_ACCEL 8.8=53), max 0.918 px/f (235). Player 1 and 2 identical. Shoes power-up: acceleration 0.3125 (80), max 1.289 (330=SDEVKIT_FX8_8(1,74)). player.c:10-11,18-19.
 R8. Holding Left: vx -= accel, clamp to -max, facing=left. Else holding Right: same mirrored, facing=right. Left beats Right when both held. With neither held: vx moves toward 0 by accel per tick, never overshoots (snaps to 0). Same acceleration in air and on ground (no air-control difference). player.c:333-349.
 R9. Facing only changes by Left/Right pad input (not by dash, not by vx).
 R10. Movement step: if vx != 0, check the wall ahead (level_wall_ahead: at feet row, the pixel in front of the body edge (edge = x+2 when going left, x+13 when going right); blocked only if the edge pixel is free and the next pixel in direction is solid). Blocked -> vx=0 (speed lost, no move). Else x += vx, then x clamped so the body centre (x+8) lies in 22..234 (sprite x 14..226). level.c:113-130, player.c:351-363.
 R11. The feet-row-only wall test means a body is blocked by walls only at its bottom row (y+15); head/torso do not collide with side walls.
 
 --- A3. Jump, gravity, landing (player.c:366 jump_and_fall) ---
-R12. Jump button is B, level-triggered ("held", pad & PAD_B), not edge: if the player stands on the ground and B is held, the jump starts (also when B was already held while landing: holding B bunny-hops continuously). No jump buffering, no coyote time. player.c:368-378.
+R12. Jump button is B, level-triggered ("held", pad & SDEVKIT_KEY_B), not edge: if the player stands on the ground and B is held, the jump starts (also when B was already held while landing: holding B bunny-hops continuously). No jump buffering, no coyote time. player.c:368-378.
 R13. Jump: vy = -2.566 px/f (JUMP_SPEED 8.8 = 657); the player moves by vy in the same tick; counts g_count.jumps (saturates at 255; rate-candy unlock at 35); SFX_JUMP. Gravity is not applied in the tick of take-off.
 R14. In the air (or any tick not (on_ground and vy>=0)): if B is NOT held and vy < -0.848 (JUMP_CUT 217) then vy = -0.848 (cut). Then gravity: vy += 0.078 (GRAVITY_UP 20) while vy<0, else vy += 0.3125 (GRAVITY_DOWN 80) (decided by the sign of vy BEFORE adding); fall speed capped at 2.0 px/f (MAX_FALL). player.c:382-390.
 R15. Resulting heights (computed from the numbers): full jump held = about 43 px (11121/256; code comment says 42), apex after 33 ticks; tapped jump about 6-7 px.

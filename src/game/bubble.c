@@ -13,10 +13,10 @@
 
 #include "game/internal.h"
 
-#define SHOOT_SPEED   FX(4, 0)
+#define SHOOT_SPEED   SDEVKIT_FX8_8(4, 0)
 #define SHOOT_FRAMES  8
-#define FLOAT_SPEED   FX(0, 90)    /* 0.35 px/frame */
-#define TRAP_SPEED    FX(0, 77)    /* 0.30 px/frame */
+#define FLOAT_SPEED   SDEVKIT_FX8_8(0, 90)    /* 0.35 px/frame */
+#define TRAP_SPEED    SDEVKIT_FX8_8(0, 77)    /* 0.30 px/frame */
 #define BUBBLE_LIFE   600          /* 10 s, then it bursts */
 #define BUBBLE_ORANGE (BUBBLE_LIFE - 180)
 #define BUBBLE_RED    (BUBBLE_LIFE - 60)
@@ -28,17 +28,17 @@
 #define CHAIN_DIAG    25           /* ... if dx + dy is at most this (1.4 x 18): a near-circle */
 #define PUSH_REACH    13           /* floating bubbles closer than this push apart */
 #define STICK_REACH   24           /* ...and closer than this cling together (soap) */
-#define STICK_PULL    FX(0, 64)    /* 0.25 px/frame each, until they touch */
+#define STICK_PULL    SDEVKIT_FX8_8(0, 64)    /* 0.25 px/frame each, until they touch */
 #define SPECIAL_LIFE  1200         /* special and letter bubbles: 20 s */
-#define PUSH_SPEED    FX(6, 0)     /* push bubble: small and fast */
+#define PUSH_SPEED    SDEVKIT_FX8_8(6, 0)     /* push bubble: small and fast */
 #define PUSH_FRAMES   12           /* about 72 px, then it vanishes */
 #define PUSH_HIT      10           /* hit box of the push bubble against others */
 #define PUSH_THIRD    4            /* |dy| below this hits the middle of a bubble */
-#define SHOVE_SPEED   FX(3, 0)     /* momentum a hit bubble gets */
-#define SHOVE_STOP    FX(0, 32)    /* below this the air takes over again */
+#define SHOVE_SPEED   SDEVKIT_FX8_8(3, 0)     /* momentum a hit bubble gets */
+#define SHOVE_STOP    SDEVKIT_FX8_8(0, 32)    /* below this the air takes over again */
 #define SHOT_EDGE     6            /* leading edge of a shot, from its centre */
 #define SHOT_RANGE_POWER 14        /* SHOOT_FRAMES with the range candy */
-#define SHOOT_SPEED_POWER FX(6, 0)
+#define SHOOT_SPEED_POWER SDEVKIT_FX8_8(6, 0)
 #define TOP_LIMIT     (FIELD_Y + 6)
 #define BOTTOM_LIMIT  (FIELD_BOTTOM - 8 - 14)
 
@@ -56,7 +56,7 @@ typedef struct {
 } PushShot;
 static PushShot push_shots[NUM_PLAYERS];
 
-void bubbles_clear(void)
+void bubbles_clear()
 {
     for (uint8_t i = 0; i < MAX_BUBBLES; i++) {
         g_bubbles[i].state = BS_OFF;
@@ -73,7 +73,7 @@ static uint8_t floating(const Bubble *b)
     return (uint8_t)(b->state == BS_FLOAT || b->state == BS_TRAPPED);
 }
 
-static Bubble *alloc_bubble(void)
+[[nodiscard]] static Bubble *alloc_bubble()
 {
     uint8_t oldest = 0xFF;
 
@@ -162,7 +162,7 @@ void bubble_pop(Bubble *b, int8_t dir, uint8_t player)
     chain_owner = player;
 }
 
-uint8_t bubbles_trapped_to_gems(void)
+uint8_t bubbles_trapped_to_gems()
 {
     uint8_t n = 0;
     for (uint8_t i = 0; i < MAX_BUBBLES; i++) {
@@ -196,7 +196,7 @@ uint8_t push_active(uint8_t player)
     return push_shots[player].active;
 }
 
-uint8_t bubbles_trapped_count(void)
+uint8_t bubbles_trapped_count()
 {
     uint8_t n = 0;
     for (uint8_t i = 0; i < MAX_BUBBLES; i++) {
@@ -216,7 +216,7 @@ static void clamp_bubble(Bubble *b)
     }
 }
 
-static void drift(Bubble *b, fx8_8 speed)
+static void drift(Bubble *b, sdevkit_fx8_8 speed)
 {
     switch (b->dir) {
     case AIR_UP:    b->y = (uint16_t)(b->y - (uint16_t)speed); break;
@@ -377,7 +377,7 @@ static int16_t abs16(int16_t v)
     return (int16_t)(v < 0 ? -v : v);
 }
 
-static void separate(void)
+static void separate()
 {
     for (uint8_t i = 0; i < MAX_BUBBLES; i++) {
         Bubble *a = &g_bubbles[i];
@@ -448,10 +448,10 @@ static void separate(void)
 
 /* A shoved bubble slides, ignoring the air, and slows down; a wall stops
  * it. Only shifts, no multiplication (65816). */
-static fx8_8 slow_down(fx8_8 v)
+static sdevkit_fx8_8 slow_down(sdevkit_fx8_8 v)
 {
-    v = (fx8_8)(v > 0 ? v - (v >> 4) : v + ((fx8_8)-v >> 4));
-    return (fx8_8)(abs16(v) < SHOVE_STOP ? 0 : v);
+    v = (sdevkit_fx8_8)(v > 0 ? v - (v >> 4) : v + ((sdevkit_fx8_8)-v >> 4));
+    return (sdevkit_fx8_8)(abs16(v) < SHOVE_STOP ? 0 : v);
 }
 
 static void slide(Bubble *b)
@@ -476,13 +476,13 @@ static void shove(Bubble *b, const PushShot *s)
     b->vx = 0;
     b->vy = 0;
     if (s->dir == AIR_UP) {
-        b->vy = (fx8_8)-SHOVE_SPEED;     /* from below: always up */
+        b->vy = (sdevkit_fx8_8)-SHOVE_SPEED;     /* from below: always up */
     } else if (dy < -PUSH_THIRD) {
         b->vy = SHOVE_SPEED;
     } else if (dy > PUSH_THIRD) {
-        b->vy = (fx8_8)-SHOVE_SPEED;
+        b->vy = (sdevkit_fx8_8)-SHOVE_SPEED;
     } else {
-        b->vx = (fx8_8)(s->dir == AIR_LEFT ? -SHOVE_SPEED : SHOVE_SPEED);
+        b->vx = (sdevkit_fx8_8)(s->dir == AIR_LEFT ? -SHOVE_SPEED : SHOVE_SPEED);
     }
 }
 
@@ -559,7 +559,7 @@ static void update_push(uint8_t id)
     }
 }
 
-void bubbles_update(void)
+void bubbles_update()
 {
     uint8_t popping = 0;
 
@@ -632,7 +632,7 @@ void bubbles_update(void)
     }
 }
 
-void bubbles_draw(void)
+void bubbles_draw()
 {
     static const uint8_t phase[4] = { 0, 1, 2, 1 };
 

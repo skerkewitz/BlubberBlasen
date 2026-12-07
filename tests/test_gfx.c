@@ -58,7 +58,7 @@ static int compare(const PngImage *img, int ix, int iy, int sx, int sy, int w, i
     return bad;
 }
 
-static void setup(void)
+static void setup()
 {
     sdevkit__reset();
     sdevkit_reg_write(SDEVKIT_PPU_BGMODE, SDEVKIT_BG_MODE1 | SDEVKIT_BG3_MODE1_PRIORITY_HIGH);
@@ -72,7 +72,7 @@ static void setup(void)
     /* the screen stays off while the test loads: no DMA limit (show() turns it on) */
 }
 
-static void show(void)
+static void show()
 {
     sdevkit_reg_write(SDEVKIT_PPU_INIDISP, 15);
     sdevkit__vblank();
@@ -87,7 +87,7 @@ static void map_entry(uint16_t map, uint16_t index, uint16_t entry)
     sdevkit_vram_copy((uint16_t)(map + index), b, 2);
 }
 
-static void test_font(void)
+static void test_font()
 {
     PngImage img;
     static const uint16_t text_pal[4] = { 0, SDEVKIT_RGB5(31, 31, 31), SDEVKIT_RGB5(0, 0, 0), 0 };
@@ -110,7 +110,7 @@ static void test_font(void)
     png_free(&img);
 }
 
-static void test_tilesets(void)
+static void test_tilesets()
 {
     int t, i;
     for (t = 0; t < GFX_TILESETS; t++) {
@@ -135,7 +135,7 @@ static void test_tilesets(void)
     }
 }
 
-static void test_title(void)
+static void test_title()
 {
     PngImage img;
     int i;
@@ -158,7 +158,7 @@ static void test_title(void)
 
 /* Every cell of every sheet, drawn as a sprite with its palette, 16 x 7
  * cells per picture. */
-static void test_sprite_sheets(void)
+static void test_sprite_sheets()
 {
     PngImage img;
     int s;
@@ -213,7 +213,7 @@ static void test_sprite_sheets(void)
 
 /* Player 2 is player 1 with four colours swapped for blue ones; the tinted
  * copies scale each channel by the tint (red: red stays, green and blue drop). */
-static void test_palette_copies(void)
+static void test_palette_copies()
 {
     int i, swapped = 0;
     for (i = 1; i < 16; i++) {
@@ -232,7 +232,7 @@ static void test_palette_copies(void)
 /* Cells with exactly the same pixels are stored once, and both numbers
  * lead to that one slot: the score pop-up halves, the boss's top half
  * (mouth open or shut), a dash glow outline. */
-static void test_copies_merged(void)
+static void test_copies_merged()
 {
     static const int copies[][2] = { { 83, 67 }, { 85, 67 }, { 75, 69 }, { 81, 77 }, { 199, 196 } };
     int s, i;

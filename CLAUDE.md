@@ -1,12 +1,12 @@
 # Blubber Blasen
 
-A Bubble Bobble-like game in C99 for the SNES and the PC (README.md first, then ROADMAP.md and
+A Bubble Bobble-like game in C23 (only the forms MSVC takes too, ADR-0011) for the SNES and the PC (README.md first, then ROADMAP.md and
 docs/adr/). It is built with superdevkit (ADR-0007): the console API `sdevkit/snes.h`, Rachael
 (the kit's SNES in C) for the PC and web builds, dampf and the kit's `lib/snes` for the ROM.
 
 - The superdevkit home is `D:/Develop/superdevkit_main/build/install/superdevkit`
   (`SUPERDEVKIT_HOME`, in `superdevkit.env`): a separate clone of the kit's `main`, pinned to a
-  release tag (now v0.10.2) and built with `gradlew.bat installDist` (`JAVA_HOME` a JDK 25).
+  release tag (now v0.12.0) and built with `gradlew.bat installDist` (`JAVA_HOME` a JDK 25).
   Use only what a release holds (ADR 41 of the kit), as an end user would; what the game needs
   and a release lacks goes into `docs/kit-findings.md`. Never build or edit there; to move to a
   newer version: `git fetch`, check out the new release tag, `gradlew.bat installDist`, run the

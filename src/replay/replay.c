@@ -89,7 +89,7 @@ static uint32_t fnv16(uint32_t h, uint16_t v)
     return fnv(fnv(h, (uint8_t)(v & 0xFF)), (uint8_t)(v >> 8));
 }
 
-uint32_t replay_hash(void)
+uint32_t replay_hash()
 {
     uint32_t h = 2166136261u;
     const Sprite *oam = game_oam();

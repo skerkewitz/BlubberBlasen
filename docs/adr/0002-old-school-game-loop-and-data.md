@@ -20,7 +20,8 @@ and compared frame by frame.
    machine: an `enum` of states and a `switch`.
 2. **All game state is static, in fixed-size tables** (`g_players[2]`, `g_enemies[8]`,
    `g_bubbles[16]`, ...). No heap, no lists that grow; an object is active or not.
-3. **Integer arithmetic only:** positions and speeds in 8.8 fixed point (`fixed.h`), no `float` or
+3. **Integer arithmetic only:** positions and speeds in 8.8 fixed point (the game's `fixed.h`,
+   since kit 0.12.0 the kit's `sdevkit/optional/fixed8_8.h`), no `float` or
    `double`. Multiplication and division stay out of hot paths where shifts or tables do; scores
    are decimal digits, so they are shown and compared without division.
 4. **Small types:** `uint8_t` and `uint16_t` where they fit, so that the code is right with the

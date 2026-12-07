@@ -22,15 +22,15 @@
 #include "game/internal.h"
 
 #define MAX_EFFECTS      4
-#define WATER_SPEED      FX(2, 0)
+#define WATER_SPEED      SDEVKIT_FX8_8(2, 0)
 #define WATER_SEGMENTS   10        /* trail length */
 #define WATER_SAMPLE     3         /* trail point every 4 frames (mask) */
 #define WATER_FRAMES     420       /* gives up after 7 s (rooms without a bottom gap) */
-#define FIRE_FALL        FX(2, 0)
+#define FIRE_FALL        SDEVKIT_FX8_8(2, 0)
 #define FIRE_FRAMES      180       /* how long the carpet burns */
 #define FIRE_REACH       4         /* tiles to each side of the landing point */
 #define STUN_FRAMES      60
-#define BOLT_SPEED       FX(4, 0)
+#define BOLT_SPEED       SDEVKIT_FX8_8(4, 0)
 #define LETTER_INTERVAL  240       /* frames between two letter bubbles */
 #define POWERUP_DELAY    300       /* frames after the round start */
 
@@ -45,7 +45,7 @@
 #define LIMIT_DEFEATED   40        /* Steam Whistle */
 #define LIMIT_FIRE_KILLS 4         /* Fire Glove */
 #define LIMIT_CANDIES    3         /* Bubble Ring */
-#define GLOVE_SPEED      FX(3, 0)
+#define GLOVE_SPEED      SDEVKIT_FX8_8(3, 0)
 
 enum { EF_OFF, EF_WATER, EF_FIREBALL, EF_FIRE, EF_BOLT };
 
@@ -71,7 +71,7 @@ static uint8_t  letters_queued[NUM_PLAYERS];
 static uint8_t  letter_turn;      /* whose queued letter comes next */
 static uint8_t  powerup_placed;   /* at most one power-up per round */
 
-void effects_clear(void)
+void effects_clear()
 {
     for (uint8_t i = 0; i < MAX_EFFECTS; i++) {
         effects[i].kind = EF_OFF;
@@ -276,7 +276,7 @@ static void update_fire(Effect *ef)
 
 static void update_bolt(Effect *ef)
 {
-    fx8_8 speed = ef->glove ? GLOVE_SPEED : BOLT_SPEED;
+    sdevkit_fx8_8 speed = ef->glove ? GLOVE_SPEED : BOLT_SPEED;
     ef->x = (uint16_t)(ef->dir < 0 ? ef->x - (uint16_t)speed : ef->x + (uint16_t)speed);
     uint8_t cx = (uint8_t)(PX(ef->x) + 8);
     if (cx < BODY_MIN_CX || cx > BODY_MAX_CX || PX(ef->x) >= 0xF0u) {
@@ -325,7 +325,7 @@ static uint8_t pick_letter(uint8_t player)
 }
 
 /* Letter bubbles and special bubbles come in through the room's opening. */
-static void emit_bubbles(void)
+static void emit_bubbles()
 {
     const LevelDef *def = &level_defs[g_level];
     uint16_t x, y;
@@ -345,7 +345,7 @@ static void emit_bubbles(void)
     }
 }
 
-void effects_update(void)
+void effects_update()
 {
     for (uint8_t i = 0; i < MAX_EFFECTS; i++) {
         Effect *ef = &effects[i];
@@ -371,7 +371,7 @@ void effects_update(void)
     emit_bubbles();
 }
 
-void effects_draw(void)
+void effects_draw()
 {
     for (uint8_t i = 0; i < MAX_EFFECTS; i++) {
         const Effect *ef = &effects[i];
@@ -436,7 +436,7 @@ void multikill_award(uint8_t player, uint8_t n)
 }
 
 /* A new game: no letters waiting from the last one. */
-void blasen_reset(void)
+void blasen_reset()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         letters_queued[i] = 0;
@@ -484,7 +484,7 @@ static void unlock(uint8_t power)
     g_count.queued = (uint16_t)(g_count.queued | POWER_BIT(power));
 }
 
-void counters_check(void)
+void counters_check()
 {
     if (g_count.blown >= LIMIT_BLOWN)   { g_count.blown = 0;  unlock(POWER_RANGE); }
     if (g_count.popped >= LIMIT_POPPED) { g_count.popped = 0; unlock(POWER_SPEED); }
@@ -500,7 +500,7 @@ void counters_check(void)
 
 /* Call once per frame of play: places at most one waiting power-up per
  * round, on the first enemy spawn point (always on a platform). */
-void powerup_round_tick(void)
+void powerup_round_tick()
 {
     const LevelDef *def = &level_defs[g_level];
 

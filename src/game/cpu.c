@@ -78,7 +78,8 @@ static int16_t signed_by(int8_t d, int16_t v)
 
 enum { ACT_STAY, ACT_LEFT, ACT_RIGHT, ACT_JUMP, ACT_JUMP_LEFT, ACT_JUMP_RIGHT, ACT_DASH_LEFT, ACT_DASH_RIGHT, ACT_COUNT };
 static const uint16_t act_pad[ACT_COUNT] = {
-    0, PAD_LEFT, PAD_RIGHT, PAD_B, PAD_B | PAD_LEFT, PAD_B | PAD_RIGHT, PAD_L, PAD_R
+    0, SDEVKIT_KEY_LEFT, SDEVKIT_KEY_RIGHT, SDEVKIT_KEY_B, SDEVKIT_KEY_B | SDEVKIT_KEY_LEFT,
+    SDEVKIT_KEY_B | SDEVKIT_KEY_RIGHT, SDEVKIT_KEY_L, SDEVKIT_KEY_R
 };
 #ifdef BB_DEBUG
 static const char *const act_name[ACT_COUNT] = {
@@ -122,7 +123,7 @@ static struct {
     uint16_t last_x, last_y;
 } cpu[NUM_PLAYERS];
 
-void cpu_reset(void)
+void cpu_reset()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         cpu[i].pad = 0;
@@ -215,10 +216,10 @@ static int16_t first_hop(const LevelDef *d, uint8_t from, uint8_t to)
 static uint16_t toward(int16_t from_px, int16_t to_px, uint8_t slack)
 {
     if (to_px < from_px - slack) {
-        return PAD_LEFT;
+        return SDEVKIT_KEY_LEFT;
     }
     if (to_px > from_px + slack) {
-        return PAD_RIGHT;
+        return SDEVKIT_KEY_RIGHT;
     }
     return 0;
 }
@@ -240,13 +241,13 @@ static uint16_t move_to(const Player *p, uint16_t tx, uint16_t ty)
         uint16_t pad = toward(px, gx, 3);
         /* the target hangs above us (a bubble): jump up into it */
         if ((int16_t)PX(ty) < (int16_t)PX(p->y) - 10 && dist16(px, gx) < 14) {
-            pad |= PAD_B;
+            pad |= SDEVKIT_KEY_B;
         }
         return pad;
     }
     int16_t n = first_hop(d, (uint8_t)s, (uint8_t)t);
     if (n < 0) {
-        return (uint16_t)(toward(px, gx, 3) | ((g_frame & 63) == 0 ? PAD_B : 0));
+        return (uint16_t)(toward(px, gx, 3) | ((g_frame & 63) == 0 ? SDEVKIT_KEY_B : 0));
     }
     {
         const NavSeg *ns = &d->nav[n];
@@ -256,14 +257,15 @@ static uint16_t move_to(const Player *p, uint16_t tx, uint16_t ty)
             /* up: get under the platform, then jump */
             uint16_t pad = toward((int16_t)(c << 3), (int16_t)(want << 3), 4);
             if (dist16(c, want) <= 2) {
-                pad |= PAD_B;
+                pad |= SDEVKIT_KEY_B;
             }
             return pad;
         }
         if (want == c) {
             /* down, and the lower platform is right below: walk off the nearer edge */
             int16_t mid = (int16_t)((ns->x0 + ns->x1) >> 1);
-            return (uint16_t)((mid < c || cs->x1 >= LEVEL_W - 4) && cs->x0 > 2 ? PAD_LEFT : PAD_RIGHT);
+            return (uint16_t)((mid < c || cs->x1 >= LEVEL_W - 4) && cs->x0 > 2 ? SDEVKIT_KEY_LEFT
+                                                                              : SDEVKIT_KEY_RIGHT);
         }
         return toward((int16_t)(c << 3), (int16_t)(want << 3), 2);
     }
@@ -397,15 +399,15 @@ static uint16_t decide(Player *p)
              * (point-blank traps at once); too close and facing away: back off */
             uint8_t left = (uint8_t)(ex < mx);
             if (dist16(ex, mx) < KEEP_DIST && left != p->facing_left) {
-                return left ? PAD_RIGHT : PAD_LEFT;
+                return left ? SDEVKIT_KEY_RIGHT : SDEVKIT_KEY_LEFT;
             }
             if (dist16(ex, mx) < ((p->powers & POWER_BIT(POWER_RANGE)) ? SHOOT_RANGE_FAR : SHOOT_RANGE)) {
                 if (left != p->facing_left) {
-                    return left ? PAD_LEFT : PAD_RIGHT;   /* turn first */
+                    return left ? SDEVKIT_KEY_LEFT : SDEVKIT_KEY_RIGHT;   /* turn first */
                 }
                 cpu[p->id].fire ^= 1;
                 /* about one shot in eight goes wrong on purpose */
-                return (uint16_t)(cpu[p->id].fire && (rng_next() & 7) ? PAD_Y : 0);
+                return (uint16_t)(cpu[p->id].fire && (rng_next() & 7) ? SDEVKIT_KEY_Y : 0);
             }
         }
         return move_to(p, e->x, e->y);
@@ -435,15 +437,16 @@ static uint16_t decide(Player *p)
 
 
 /* --- Danger check -------------------------------------------------------------------- */
-typedef char samples_are_five[SAMPLES == 5 ? 1 : -1];   /* add_danger writes them out */
+static_assert(SAMPLES == 5, "add_danger writes the five samples out");
 
-static void add_danger(uint16_t x, uint16_t y, fx8_8 vx, fx8_8 vy, uint8_t reach)
+static void add_danger(uint16_t x, uint16_t y, sdevkit_fx8_8 vx, sdevkit_fx8_8 vy, uint8_t reach)
 {
     if (danger_count >= MAX_DANGERS) {
         return;
     }
     /* a jump in position (new object in the slot, wrap-around) is no speed */
-    if (vx > FX(3, 0) || vx < -FX(3, 0) || vy > FX(3, 0) || vy < -FX(3, 0)) {
+    if (vx > SDEVKIT_FX8_8(3, 0) || vx < -SDEVKIT_FX8_8(3, 0) ||
+        vy > SDEVKIT_FX8_8(3, 0) || vy < -SDEVKIT_FX8_8(3, 0)) {
         vx = 0;
         vy = 0;
     }
@@ -512,7 +515,7 @@ static void add_coming_shot(const Enemy *e)
 
 /* Once per frame: where everything dangerous will be. Velocities of enemies,
  * chasers and the boss come from their position one frame ago. */
-static void predict_dangers(void)
+static void predict_dangers()
 {
     if (predicted_frame == g_frame) {
         return;
@@ -522,7 +525,8 @@ static void predict_dangers(void)
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         const Enemy *e = &g_enemies[i];
         if (e->active && !e->entering && !g_freeze) {
-            add_danger(e->x, e->y, (fx8_8)(e->x - prev_ex[i]), (fx8_8)(e->y - prev_ey[i]), 0);
+            add_danger(e->x, e->y, (sdevkit_fx8_8)(e->x - prev_ex[i]),
+                       (sdevkit_fx8_8)(e->y - prev_ey[i]), 0);
             add_coming_shot(e);
         }
         prev_ex[i] = e->x;
@@ -537,7 +541,7 @@ static void predict_dangers(void)
     uint16_t x, y;
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (chaser_get(i, &x, &y)) {
-            add_danger(x, y, (fx8_8)(x - prev_cx[i]), (fx8_8)(y - prev_cy[i]), 2);
+            add_danger(x, y, (sdevkit_fx8_8)(x - prev_cx[i]), (sdevkit_fx8_8)(y - prev_cy[i]), 2);
             prev_cx[i] = x;
             prev_cy[i] = y;
         }
@@ -545,7 +549,7 @@ static void predict_dangers(void)
     if (boss_fighting()) {
         x = (uint16_t)(boss_center_x() - TO_POS(8));
         y = (uint16_t)(boss_center_y() - TO_POS(8));
-        add_danger(x, y, (fx8_8)(x - prev_bx), (fx8_8)(y - prev_by), 10);
+        add_danger(x, y, (sdevkit_fx8_8)(x - prev_bx), (sdevkit_fx8_8)(y - prev_by), 10);
         prev_bx = x;
         prev_by = y;
     }
@@ -601,11 +605,11 @@ static int16_t evaluate(const Player *p, uint8_t act, uint8_t samples)
 
 static uint8_t act_of(uint16_t pad)
 {
-    uint8_t jump = (uint8_t)((pad & PAD_B) != 0);
-    if (pad & PAD_L) return ACT_DASH_LEFT;
-    if (pad & PAD_R) return ACT_DASH_RIGHT;
-    if (pad & PAD_LEFT) return jump ? ACT_JUMP_LEFT : ACT_LEFT;
-    if (pad & PAD_RIGHT) return jump ? ACT_JUMP_RIGHT : ACT_RIGHT;
+    uint8_t jump = (uint8_t)((pad & SDEVKIT_KEY_B) != 0);
+    if (pad & SDEVKIT_KEY_L) return ACT_DASH_LEFT;
+    if (pad & SDEVKIT_KEY_R) return ACT_DASH_RIGHT;
+    if (pad & SDEVKIT_KEY_LEFT) return jump ? ACT_JUMP_LEFT : ACT_LEFT;
+    if (pad & SDEVKIT_KEY_RIGHT) return jump ? ACT_JUMP_RIGHT : ACT_RIGHT;
     return jump ? ACT_JUMP : ACT_STAY;
 }
 
@@ -614,13 +618,14 @@ static uint8_t act_of(uint16_t pad)
 static uint16_t shoot_back(const Player *p)
 {
     int16_t range = (p->powers & POWER_BIT(POWER_RANGE)) ? SHOOT_RANGE_FAR : SHOOT_RANGE;
-    if (p->shoot_cooldown || (cpu[p->id].last_out & PAD_Y) || g_freeze) {
+    if (p->shoot_cooldown || (cpu[p->id].last_out & SDEVKIT_KEY_Y) || g_freeze) {
         return 0;
     }
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         const Enemy *e = &g_enemies[i];
         if (e->active && !e->entering && dist16(PX(e->y), PX(p->y)) < 12 && dist16(PX(e->x), PX(p->x)) < range) {
-            return (uint16_t)(PAD_Y | (PX(e->x) < PX(p->x) ? PAD_LEFT : PAD_RIGHT));
+            return (uint16_t)(SDEVKIT_KEY_Y |
+                              (PX(e->x) < PX(p->x) ? SDEVKIT_KEY_LEFT : SDEVKIT_KEY_RIGHT));
         }
     }
     return 0;
@@ -634,12 +639,13 @@ static uint16_t dodge(const Player *p, uint16_t goal)
     predict_dangers();
     uint8_t best_act = act_of(goal);
     /* still invulnerable after a respawn, or a shot about to go off: trust the goal */
-    if (p->invulnerable > 20 || ((goal & PAD_Y) && p->shoot_cooldown == 0)) {
+    if (p->invulnerable > 20 || ((goal & SDEVKIT_KEY_Y) && p->shoot_cooldown == 0)) {
         VIEW_ACTION(best_act);
         return goal;
     }
     /* shooting takes care of the danger itself: only the next frames must be safe */
-    int16_t best = evaluate(p, best_act, (uint8_t)((goal & PAD_Y) ? NEAR_SAMPLES : SAMPLES));
+    int16_t best = evaluate(p, best_act,
+                            (uint8_t)((goal & SDEVKIT_KEY_Y) ? NEAR_SAMPLES : SAMPLES));
     if (best >= SAFE_DIST || danger_count == 0) {
         VIEW_ACTION(best_act);
         return goal;
@@ -664,7 +670,7 @@ static uint16_t dodge(const Player *p, uint16_t goal)
         }
     }
     VIEW_ACTION(best_act);
-    return (uint16_t)(act_pad[best_act] | (goal & PAD_Y));
+    return (uint16_t)(act_pad[best_act] | (goal & SDEVKIT_KEY_Y));
 }
 
 #ifdef BB_DEBUG
@@ -689,7 +695,7 @@ uint8_t game_debug_cpu_view(DebugBox *out, uint8_t max, const char **action)
     return n;
 }
 
-const char *game_debug_cpu_goal(void)
+const char *game_debug_cpu_goal()
 {
     static const char *const names[] = { "NOTHING", "FREE PARTNER", "POP TRAPPED", "HUNT", "LETTER", "FOOD", "FOLLOW" };
     return names[view_goal];
@@ -707,13 +713,15 @@ uint16_t cpu_pad(Player *p)
     /* not moving although it wants to: try something else for a moment */
     if (cpu[id].unstick) {
         cpu[id].unstick--;
-        return (uint16_t)((cpu[id].unstick_dir < 0 ? PAD_LEFT : PAD_RIGHT) | (cpu[id].unstick > UNSTICK_FRAMES / 2 ? PAD_B : 0));
+        return (uint16_t)((cpu[id].unstick_dir < 0 ? SDEVKIT_KEY_LEFT : SDEVKIT_KEY_RIGHT) |
+                          (cpu[id].unstick > UNSTICK_FRAMES / 2 ? SDEVKIT_KEY_B : 0));
     }
-    if (p->x == cpu[id].last_x && p->y == cpu[id].last_y && (cpu[id].pad & (PAD_LEFT | PAD_RIGHT))) {
+    if (p->x == cpu[id].last_x && p->y == cpu[id].last_y &&
+        (cpu[id].pad & (SDEVKIT_KEY_LEFT | SDEVKIT_KEY_RIGHT))) {
         if (++cpu[id].stuck >= STUCK_FRAMES) {
             cpu[id].stuck = 0;
             cpu[id].unstick = UNSTICK_FRAMES;
-            cpu[id].unstick_dir = (int8_t)((cpu[id].pad & PAD_LEFT) ? 1 : -1);
+            cpu[id].unstick_dir = (int8_t)((cpu[id].pad & SDEVKIT_KEY_LEFT) ? 1 : -1);
         }
     } else {
         cpu[id].stuck = 0;
@@ -732,7 +740,7 @@ uint16_t cpu_pad(Player *p)
     /* Releasing B cuts a jump short (JUMP_CUT). Navigation and the danger
      * check both plan with full jumps, so B stays held while rising. */
     if (!p->on_ground && p->vy < 0) {
-        cpu[id].last_out |= PAD_B;
+        cpu[id].last_out |= SDEVKIT_KEY_B;
     }
     return cpu[id].last_out;
 }

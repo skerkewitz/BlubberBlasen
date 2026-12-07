@@ -23,40 +23,40 @@
 
 #include "game/internal.h"
 
-#define SPEED           FX(1, 0)
-#define SPEED_ANGRY     FX(1, 77)    /* 1.3 px/frame */
-#define FLY_SPEED       FX(0, 192)
-#define FLY_SPEED_ANGRY FX(1, 0)
+#define SPEED           SDEVKIT_FX8_8(1, 0)
+#define SPEED_ANGRY     SDEVKIT_FX8_8(1, 77)    /* 1.3 px/frame */
+#define FLY_SPEED       SDEVKIT_FX8_8(0, 192)
+#define FLY_SPEED_ANGRY SDEVKIT_FX8_8(1, 0)
 #define JUMP_PIXELS     44
 #define GAP_JUMP_PIXELS 24
 #define THINK_FRAMES    120          /* how often "jump up?" is considered */
 #define THROW_COOLDOWN  120          /* + random 0..127 */
-#define SPEED_SPITTER   FX(1, 128)
-#define SPEED_DROPPER   FX(0, 192)
-#define SPEED_SHIELD    FX(0, 160)   /* 0.63 px/frame: the plate is heavy */
-#define ANGRY_EXTRA     FX(0, 77)
-#define HOP_SPEED       FX(0, 204)   /* sideways while hopping */
-#define HOP_JUMP        FX(2, 128)   /* + random up to 0.5 */
-#define HOP_GRAVITY     FX(0, 28)
-#define HOP_MAX_FALL    FX(2, 128)
+#define SPEED_SPITTER   SDEVKIT_FX8_8(1, 128)
+#define SPEED_DROPPER   SDEVKIT_FX8_8(0, 192)
+#define SPEED_SHIELD    SDEVKIT_FX8_8(0, 160)   /* 0.63 px/frame: the plate is heavy */
+#define ANGRY_EXTRA     SDEVKIT_FX8_8(0, 77)
+#define HOP_SPEED       SDEVKIT_FX8_8(0, 204)   /* sideways while hopping */
+#define HOP_JUMP        SDEVKIT_FX8_8(2, 128)   /* + random up to 0.5 */
+#define HOP_GRAVITY     SDEVKIT_FX8_8(0, 28)
+#define HOP_MAX_FALL    SDEVKIT_FX8_8(2, 128)
 #define SPIT_COOLDOWN   90           /* + random 0..63 */
 #define DROP_COOLDOWN   80           /* + random 0..63 */
 #define FLY_TOP         (FIELD_Y + 8)
 #define FLY_BOTTOM      (FIELD_BOTTOM - 8 - 16)
 
-#define CHASER_SPEED0   FX(0, 96)
-#define CHASER_SPEED_MAX FX(2, 0)
+#define CHASER_SPEED0   SDEVKIT_FX8_8(0, 96)
+#define CHASER_SPEED_MAX SDEVKIT_FX8_8(2, 0)
 
 static uint8_t think_timer;
 
 /* One chaser per living player, each hunting its own player. */
 static struct {
     uint8_t  active;
-    fx8_8    speed;
+    sdevkit_fx8_8    speed;
     uint16_t x, y;
 } chasers[NUM_PLAYERS];
 
-void enemies_clear(void)
+void enemies_clear()
 {
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         g_enemies[i].active = 0;
@@ -65,7 +65,7 @@ void enemies_clear(void)
     chaser_reset();
 }
 
-static Enemy *alloc_enemy(uint8_t type)
+[[nodiscard]] static Enemy *alloc_enemy(uint8_t type)
 {
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         if (!g_enemies[i].active) {
@@ -90,7 +90,7 @@ static Enemy *alloc_enemy(uint8_t type)
 }
 
 /* Enemies of the level drop in from the top to their spawn points. */
-void enemies_spawn_level(void)
+void enemies_spawn_level()
 {
     const LevelDef *def = &level_defs[g_level];
 
@@ -121,7 +121,7 @@ void enemy_spawn(uint16_t x, uint16_t y, uint8_t type, uint8_t angry, uint8_t fa
     }
 }
 
-uint8_t enemies_entering(void)
+uint8_t enemies_entering()
 {
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         if (g_enemies[i].active && g_enemies[i].entering) {
@@ -131,7 +131,7 @@ uint8_t enemies_entering(void)
     return 0;
 }
 
-uint8_t enemies_count(void)
+uint8_t enemies_count()
 {
     uint8_t n = 0;
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
@@ -140,7 +140,7 @@ uint8_t enemies_count(void)
     return n;
 }
 
-void enemies_make_angry(void)
+void enemies_make_angry()
 {
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         g_enemies[i].angry = 1;
@@ -149,7 +149,7 @@ void enemies_make_angry(void)
 
 /* Soap Star / Rinse Wave: every enemy in the room becomes a gem. The
  * caller plays the sound (multikill_award). */
-uint8_t enemies_to_gems(void)
+uint8_t enemies_to_gems()
 {
     uint8_t n = 0;
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
@@ -204,7 +204,7 @@ void enemies_dash_hit(uint16_t x, uint16_t y)
     }
 }
 
-void enemies_calm_down(void)
+void enemies_calm_down()
 {
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         g_enemies[i].angry = 0;
@@ -260,16 +260,18 @@ uint8_t small_enemy_tile(uint8_t type)
     return (uint8_t)(SPR_SMALL_ENEMY0 + (type >= 1 && type <= 3 ? type - 1 : 0));
 }
 
-static fx8_8 walk_speed(const Enemy *e)
+static sdevkit_fx8_8 walk_speed(const Enemy *e)
 {
-    fx8_8 base = e->type == ENEMY_TYPE_SPITTER ? SPEED_SPITTER : e->type == ENEMY_TYPE_DROPPER ? SPEED_DROPPER :
-                 e->type == ENEMY_TYPE_SHIELD ? SPEED_SHIELD : SPEED;
-    return (fx8_8)(e->angry ? base + ANGRY_EXTRA : base);
+    sdevkit_fx8_8 base = e->type == ENEMY_TYPE_SPITTER ? SPEED_SPITTER
+                       : e->type == ENEMY_TYPE_DROPPER ? SPEED_DROPPER
+                       : e->type == ENEMY_TYPE_SHIELD  ? SPEED_SHIELD
+                                                       : SPEED;
+    return (sdevkit_fx8_8)(e->angry ? base + ANGRY_EXTRA : base);
 }
 
 static void step_x(Enemy *e, int8_t dir)
 {
-    fx8_8 speed = walk_speed(e);
+    sdevkit_fx8_8 speed = walk_speed(e);
     if (!level_wall_ahead(e->x, e->y, dir)) {
         e->x = (uint16_t)(dir < 0 ? e->x - (uint16_t)speed : e->x + (uint16_t)speed);
     }
@@ -423,7 +425,7 @@ static void think_walker(Enemy *e, uint8_t think_now)
         if (e->gap_jump) {
             step_x(e, dir);
         }
-        (void)level_fall(&e->x, &e->y, FX(1, 0));
+        (void)level_fall(&e->x, &e->y, SDEVKIT_FX8_8(1, 0));
     }
 
     e->facing_left = (uint8_t)(dir < 0);
@@ -435,7 +437,7 @@ static void think_walker(Enemy *e, uint8_t think_now)
  * room's edges. The flutter also picks a new direction now and then. */
 static void think_flyer(Enemy *e)
 {
-    fx8_8 speed = e->angry ? FLY_SPEED_ANGRY : FLY_SPEED;
+    sdevkit_fx8_8 speed = e->angry ? FLY_SPEED_ANGRY : FLY_SPEED;
 
     if (e->type == ENEMY_TYPE_FLUTTER) {
         if (e->throw_timer) {
@@ -478,10 +480,10 @@ static void think_flyer(Enemy *e)
 /* Hopper: jumps again as soon as it lands, sometimes towards a player. */
 static void think_hopper(Enemy *e)
 {
-    fx8_8 speed = (fx8_8)(e->angry ? HOP_SPEED + ANGRY_EXTRA : HOP_SPEED);
+    sdevkit_fx8_8 speed = (sdevkit_fx8_8)(e->angry ? HOP_SPEED + ANGRY_EXTRA : HOP_SPEED);
 
     if (e->vy >= 0 && level_on_ground(e->x, e->y)) {
-        e->vy = (fx8_8)-(HOP_JUMP + (fx8_8)(rng_next() & 127));
+        e->vy = (sdevkit_fx8_8)-(HOP_JUMP + (sdevkit_fx8_8)(rng_next() & 127));
         if (chance(128)) {
             e->facing_left = (uint8_t)(PX(player_nearest(e->x, e->y)->x) < PX(e->x));
         }
@@ -498,7 +500,7 @@ static void think_hopper(Enemy *e)
         }
     }
 
-    e->vy = (fx8_8)(e->vy + HOP_GRAVITY);
+    e->vy = (sdevkit_fx8_8)(e->vy + HOP_GRAVITY);
     if (e->vy > HOP_MAX_FALL) {
         e->vy = HOP_MAX_FALL;
     }
@@ -513,7 +515,7 @@ static void think_hopper(Enemy *e)
     }
 }
 
-void enemies_update(void)
+void enemies_update()
 {
     uint8_t think_now = 0;
 
@@ -545,7 +547,7 @@ void enemies_update(void)
         if (e->stun) {
             e->stun--;     /* dazed: stands (or drops) where it is */
             if (!level_on_ground(e->x, e->y)) {
-                (void)level_fall(&e->x, &e->y, FX(1, 0));
+                (void)level_fall(&e->x, &e->y, SDEVKIT_FX8_8(1, 0));
                 level_wrap_y(&e->y);
             }
             continue;
@@ -565,7 +567,7 @@ void enemies_update(void)
     }
 }
 
-void enemies_draw(void)
+void enemies_draw()
 {
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
         const Enemy *e = &g_enemies[i];
@@ -588,7 +590,7 @@ void enemies_draw(void)
             tile = (uint8_t)(SPR_FLUTTER0 + ((g_frame >> 2) & 1));
             break;
         case ENEMY_TYPE_HOPPER:
-            tile = (uint8_t)(SPR_HOPPER0 + (e->vy == 0 || e->vy > FX(1, 128) ? 1 : 0));
+            tile = (uint8_t)(SPR_HOPPER0 + (e->vy == 0 || e->vy > SDEVKIT_FX8_8(1, 128) ? 1 : 0));
             break;
         case ENEMY_TYPE_SPITTER:
             tile = (uint8_t)(SPR_SPITTER0 + ((g_frame >> (fast - 1)) & 1));
@@ -617,7 +619,7 @@ void enemies_draw(void)
 }
 
 /* --- Chaser ------------------------------------------------------------------ */
-void chaser_reset(void)
+void chaser_reset()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         chasers[i].active = 0;
@@ -634,7 +636,7 @@ uint8_t chaser_get(uint8_t i, uint16_t *x, uint16_t *y)
     return 1;
 }
 
-uint8_t chaser_active(void)
+uint8_t chaser_active()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (chasers[i].active) {
@@ -644,7 +646,7 @@ uint8_t chaser_active(void)
     return 0;
 }
 
-void chaser_spawn(void)
+void chaser_spawn()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (g_players[i].state == PS_ALIVE) {
@@ -656,7 +658,7 @@ void chaser_spawn(void)
     }
 }
 
-static void chase_axis(uint16_t *v, uint8_t target, fx8_8 speed)
+static void chase_axis(uint16_t *v, uint8_t target, sdevkit_fx8_8 speed)
 {
     uint8_t px = PX(*v);
     if (px + 1 < target) {
@@ -666,7 +668,7 @@ static void chase_axis(uint16_t *v, uint8_t target, fx8_8 speed)
     }
 }
 
-void chaser_update(void)
+void chaser_update()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         const Player *p = &g_players[i];
@@ -683,12 +685,12 @@ void chaser_update(void)
         chase_axis(&chasers[i].x, PX(p->x), chasers[i].speed);
         chase_axis(&chasers[i].y, PX(p->y), chasers[i].speed);
         if ((g_frame & 31) == 0 && chasers[i].speed < CHASER_SPEED_MAX) {
-            chasers[i].speed = (fx8_8)(chasers[i].speed + 4);
+            chasers[i].speed = (sdevkit_fx8_8)(chasers[i].speed + 4);
         }
     }
 }
 
-void chaser_draw(void)
+void chaser_draw()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (chasers[i].active) {
