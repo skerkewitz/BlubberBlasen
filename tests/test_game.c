@@ -21,7 +21,7 @@ static unsigned long trace;   /* BB_TRACE=<n>: print state every n frames */
 
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-static void test_score(void)
+static void test_score()
 {
     uint8_t a[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
     uint8_t b[8] = { 0, 0, 0, 0, 1, 0, 0, 0 };
@@ -42,7 +42,17 @@ static void test_score(void)
     CHECK(a[0] == 9 && a[7] == 9, "score saturates at 99999999");
 }
 
-static void test_levels(void)
+/* The game's map entries keep their palette where the console's do (video.c). */
+static void test_bg_palette_bits()
+{
+    uint8_t pal;
+    for (pal = 0; pal < 8; pal++) {
+        CHECK(BG_ENTRY(0, pal) == SDEVKIT_BG_TIL_PAL(pal), "palette %u: game 0x%04x, kit 0x%04x", pal,
+              BG_ENTRY(0, pal), SDEVKIT_BG_TIL_PAL(pal));
+    }
+}
+
+static void test_levels()
 {
     uint8_t l;
     uint16_t i;
@@ -74,7 +84,7 @@ static void test_levels(void)
  * ceiling: a 44 px jump at it from the top platform left the room and
  * wrapped it for a few frames to the bottom of the room. Every allowed jump
  * must end inside the field. */
-static void test_jump_up_stays_in_room(void)
+static void test_jump_up_stays_in_room()
 {
     uint8_t l, tx;
     int16_t ty;
@@ -95,7 +105,7 @@ static void test_jump_up_stays_in_room(void)
 
 /* Simple deterministic input generator, independent from the game RNG. */
 static uint16_t bot_rng = 0x1234;
-static uint16_t bot_next(void)
+static uint16_t bot_next()
 {
     bot_rng = (uint16_t)(bot_rng * 25173u + 13849u);
     return bot_rng;
@@ -107,17 +117,17 @@ static uint16_t bot_pad(uint32_t frame, uint16_t *dir)
     uint16_t r = bot_next();
 
     if ((r & 63) == 0) {
-        *dir = (uint16_t)((r & 64) ? PAD_LEFT : PAD_RIGHT);
+        *dir = (uint16_t)((r & 64) ? SDEVKIT_KEY_LEFT : SDEVKIT_KEY_RIGHT);
     }
     pad |= *dir;
     if ((frame & 15) < 2) {
-        pad |= PAD_Y;                 /* shoot often */
+        pad |= SDEVKIT_KEY_Y;                 /* shoot often */
     }
     if (((r >> 8) & 31) == 0) {
-        pad |= PAD_B;                 /* jump now and then */
+        pad |= SDEVKIT_KEY_B;                 /* jump now and then */
     }
     if ((frame % 97) < 2 && g_state != GS_PLAY && g_state != GS_CONTINUE) {
-        pad |= PAD_START;             /* skip title / confirm names */
+        pad |= SDEVKIT_KEY_START;             /* skip title / confirm names */
     }
     return pad;
 }
@@ -138,7 +148,7 @@ static RunResult run(uint16_t seed, uint32_t frames, int check_invariants)
 {
     RunResult res = { 2166136261u, 0, 0, 0 };
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
-    uint16_t dir = PAD_RIGHT;
+    uint16_t dir = SDEVKIT_KEY_RIGHT;
     uint32_t f;
     GameState last = GS_TITLE;
     int i, l;
@@ -219,7 +229,7 @@ static RunResult run(uint16_t seed, uint32_t frames, int check_invariants)
     return res;
 }
 
-static void test_determinism_and_play(void)
+static void test_determinism_and_play()
 {
     const uint32_t frames = 60u * 60u * 30u;   /* 30 minutes of play */
     RunResult a = run(4711, frames, 1);
@@ -255,7 +265,7 @@ static Bubble make_trapped(uint8_t x, uint8_t y)
     b.letter = 0;
     b.etype = ENEMY_TYPE_WALKER;
     b.shot_frames = 8;
-    b.shot_speed = FX(4, 0);
+    b.shot_speed = SDEVKIT_FX8_8(4, 0);
     b.vx = 0;
     b.vy = 0;
     b.owner = 0;
@@ -267,7 +277,7 @@ static Bubble make_trapped(uint8_t x, uint8_t y)
 
 /* Four touching trapped enemies pop in one chain with doubling food tiers;
  * a bubble that touches none of them stays. */
-static void test_chain(void)
+static void test_chain()
 {
     uint8_t i, thrown = 0, tiers = 0;
     int f;
@@ -297,7 +307,7 @@ static void test_chain(void)
 }
 
 /* Two bubbles on the same spot drift apart. */
-static void test_push(void)
+static void test_push()
 {
     int f;
     int16_t dx, dy;
@@ -320,7 +330,7 @@ static void test_push(void)
 }
 
 /* Food of tier 4 (5th enemy in a chain) is worth 16,000. */
-static void test_food_value(void)
+static void test_food_value()
 {
     static const uint8_t expect[8] = { 0, 0, 0, 1, 6, 0, 0, 0 };
     uint8_t i;
@@ -353,7 +363,7 @@ static void setup_room(uint8_t level)
 }
 
 /* The bouncer stays inside the room and bounces off floor and ceiling. */
-static void test_bouncer(void)
+static void test_bouncer()
 {
     int f, flips = 0;
     uint8_t last_down;
@@ -375,7 +385,7 @@ static void test_bouncer(void)
 }
 
 /* A thrower at the player's height throws a rock that can hit the player. */
-static void test_thrower(void)
+static void test_thrower()
 {
     int f, rocks = 0, hit = 0, i;
 
@@ -399,7 +409,7 @@ static void test_thrower(void)
 }
 
 /* The chaser flies through walls and catches a player who stands still. */
-static void test_chaser(void)
+static void test_chaser()
 {
     int f, caught = 0;
 
@@ -413,10 +423,10 @@ static void test_chaser(void)
 }
 
 /* Two bots: player 2 joins with Start, both play and score. */
-static void test_two_players(void)
+static void test_two_players()
 {
     uint16_t pad[NUM_PLAYERS];
-    uint16_t dir0 = PAD_RIGHT, dir1 = PAD_LEFT;
+    uint16_t dir0 = SDEVKIT_KEY_RIGHT, dir1 = SDEVKIT_KEY_LEFT;
     uint32_t f;
     int p2_joined = 0, both_alive = 0, p2_scored = 0;
     int i;
@@ -428,9 +438,9 @@ static void test_two_players(void)
     game_init(99);
     for (f = 0; f < 60u * 60u * 5u; f++) {
         pad[0] = bot_pad(f, &dir0);
-        pad[1] = (uint16_t)(bot_pad(f + 7, &dir1) & (uint16_t)~PAD_START);
+        pad[1] = (uint16_t)(bot_pad(f + 7, &dir1) & (uint16_t)~SDEVKIT_KEY_START);
         if (f == 600 || (g_players[1].state == PS_OFF && (f % 500) == 0)) {
-            pad[1] |= PAD_START;
+            pad[1] |= SDEVKIT_KEY_START;
         }
         game_tick(pad);
         if (g_players[1].state != PS_OFF) {
@@ -462,7 +472,7 @@ static uint8_t count_thrown(uint8_t *tiers)
 }
 
 /* Water poured on the floor sweeps the enemies there as one combo. */
-static void test_water(void)
+static void test_water()
 {
     uint8_t tiers, n;
     int f;
@@ -481,7 +491,7 @@ static void test_water(void)
 }
 
 /* A lightning bolt flies across and defeats an enemy in its row. */
-static void test_lightning(void)
+static void test_lightning()
 {
     uint8_t tiers;
     int f;
@@ -496,7 +506,7 @@ static void test_lightning(void)
 }
 
 /* Fire lands on the floor, defeats an enemy in it and stuns the player. */
-static void test_fire(void)
+static void test_fire()
 {
     uint8_t tiers;
     int f, stunned = 0;
@@ -514,7 +524,7 @@ static void test_fire(void)
 }
 
 /* Counters unlock power-ups; candies stay with the player, the umbrella skips rounds. */
-static void test_powerups(void)
+static void test_powerups()
 {
     setup_room(0);
     memset(&g_count, 0, sizeof g_count);
@@ -534,7 +544,7 @@ static void test_powerups(void)
 }
 
 /* Round 2 releases a water bubble every 15 s through its bottom gap. */
-static void test_special_emit(void)
+static void test_special_emit()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     int f, i, seen = 0;
@@ -544,7 +554,7 @@ static void test_special_emit(void)
     }
     game_init(5);
     game_debug_start_round(2);
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);
     pad[0] = 0;
     for (f = 0; f < 60 * 25 && !seen; f++) {
@@ -594,7 +604,7 @@ static void test_special_emit(void)
 
 /* Out of lives: the continue countdown; Start brings the player back
  * with fresh lives and the same score, waiting it out ends the game. */
-static void test_continue(void)
+static void test_continue()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     int f;
@@ -605,7 +615,7 @@ static void test_continue(void)
     player_killed(&g_players[0]);
     CHECK(g_state == GS_CONTINUE, "losing the last life should offer a continue");
 
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);
     CHECK(g_state == GS_PLAY && g_players[0].state == PS_ALIVE && g_players[0].lives == 3,
           "Start should continue with 3 lives");
@@ -621,7 +631,7 @@ static void test_continue(void)
 }
 
 /* The round's bonus food appears after 10 s and is worth its value. */
-static void test_bonus_food(void)
+static void test_bonus_food()
 {
     static const uint8_t expect[8] = { 0, 0, 0, 0, 0, 7, 0, 0 };   /* apple: 700 */
     uint8_t i, found = 0;
@@ -645,7 +655,7 @@ static void test_bonus_food(void)
 }
 
 /* A water stream picks up a player and lets go when it ends. */
-static void test_water_carries(void)
+static void test_water_carries()
 {
     int f, carried = 0;
 
@@ -662,7 +672,7 @@ static void test_water_carries(void)
 }
 
 /* Clearing a round scrolls the next one in: layer 0 moves by one page. */
-static void test_transition(void)
+static void test_transition()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     int f, i, saw_transition = 0, scroll_moved = 0;
@@ -671,7 +681,7 @@ static void test_transition(void)
         sdevkit_sram()[i] = 0;
     }
     game_init(3);
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);
     pad[0] = 0;
     for (f = 0; f < 60 * 20 && g_round == 1; f++) {
@@ -703,7 +713,7 @@ static int count_shots(uint8_t shot)
 }
 
 /* Flutter: changes direction, stays inside the room. */
-static void test_flutter(void)
+static void test_flutter()
 {
     int f, turns = 0;
     uint8_t last;
@@ -729,7 +739,7 @@ static void test_flutter(void)
 }
 
 /* Hopper: leaves the ground again and again and lands each time. */
-static void test_hopper(void)
+static void test_hopper()
 {
     int f, takeoffs = 0, was_down = 1, top = 255;
     Enemy *e;
@@ -754,7 +764,7 @@ static void test_hopper(void)
 /* Spitter: spits at a player in line without stopping. */
 /* Spitter: winds up (stands still) for ENEMY_WINDUP frames, then spits
  * the way it faced; afterwards it walks on. */
-static void test_spitter(void)
+static void test_spitter()
 {
     int f;
     uint16_t x0;
@@ -783,7 +793,7 @@ static void test_spitter(void)
 }
 
 /* Dropper: shoots down at a player below it. */
-static void test_dropper(void)
+static void test_dropper()
 {
     int f;
 
@@ -803,30 +813,30 @@ static void test_dropper(void)
 }
 
 /* Title -> three story pages (B turns the page) -> game. */
-static void test_story(void)
+static void test_story()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     int k;
 
     game_debug_skip_story(0);
     game_init(1);
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);
     CHECK(g_state == GS_STORY, "Start on the title should show the story");
     for (k = 0; k < 3; k++) {
         pad[0] = 0;
         game_tick(pad);
-        pad[0] = PAD_B;
+        pad[0] = SDEVKIT_KEY_B;
         game_tick(pad);
     }
     CHECK(g_state == GS_ROUND_INTRO, "after three pages the game should start (state %d)", (int)g_state);
 
     game_init(1);
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);
     pad[0] = 0;
     game_tick(pad);
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);
     CHECK(g_state == GS_ROUND_INTRO, "Start should skip the story");
     game_debug_skip_story(1);
@@ -847,7 +857,7 @@ static int run_until(GameState st, int max_frames)
 
 static void start_at_round(uint8_t round, int two_players)
 {
-    uint16_t pad[NUM_PLAYERS] = { PAD_START, 0 };
+    uint16_t pad[NUM_PLAYERS] = { SDEVKIT_KEY_START, 0 };
     int i;
     for (i = 0; i < SRAM_SIZE; i++) {
         sdevkit_sram()[i] = 0;
@@ -857,7 +867,7 @@ static void start_at_round(uint8_t round, int two_players)
     game_tick(pad);
     if (two_players) {
         pad[0] = 0;
-        pad[1] = PAD_START;
+        pad[1] = SDEVKIT_KEY_START;
         game_tick(pad);
     }
     game_debug_start_round(1);
@@ -898,7 +908,7 @@ static void boss_fight(int two_players)
     CHECK(run_until(GS_ENDING, 300), "no ending after the boss");
 }
 
-static void test_boss_and_endings(void)
+static void test_boss_and_endings()
 {
     boss_fight(0);
     CHECK(g_state == GS_ENDING, "ending");
@@ -906,7 +916,7 @@ static void test_boss_and_endings(void)
         int pages = 0;
         uint16_t pad[NUM_PLAYERS] = { 0, 0 };
         while (g_state == GS_ENDING && pages < 10) {
-            pad[0] = PAD_B;
+            pad[0] = SDEVKIT_KEY_B;
             game_tick(pad);
             pad[0] = 0;
             game_tick(pad);
@@ -920,7 +930,7 @@ static void test_boss_and_endings(void)
         int pages = 0;
         uint16_t pad[NUM_PLAYERS] = { 0, 0 };
         while (g_state == GS_ENDING && pages < 10) {
-            pad[0] = PAD_B;
+            pad[0] = SDEVKIT_KEY_B;
             game_tick(pad);
             pad[0] = 0;
             game_tick(pad);
@@ -931,7 +941,7 @@ static void test_boss_and_endings(void)
 }
 
 /* Round 20 without losing a life: a door to the secret room, then round 21. */
-static void test_secret_room(void)
+static void test_secret_room()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     int f, gems = 0, i;
@@ -940,7 +950,7 @@ static void test_secret_room(void)
     CHECK(run_until(GS_PLAY, 600), "round 20 did not start");
     g_players[0].x = TO_POS(192);
     g_players[0].y = TO_POS(PLAYER_SPAWN_Y);
-    pad[0] = PAD_UP;
+    pad[0] = SDEVKIT_KEY_UP;
     game_tick(pad);
     CHECK(g_state == GS_TRANSITION, "Up at the door should leave the round");
     CHECK(run_until(GS_PLAY, 800), "secret room did not start");
@@ -960,7 +970,7 @@ static void test_secret_room(void)
     CHECK(run_until(GS_PLAY, 600), "round 50 did not start");
     g_players[0].x = TO_POS(192);
     g_players[0].y = TO_POS(PLAYER_SPAWN_Y);
-    pad[0] = PAD_UP;
+    pad[0] = SDEVKIT_KEY_UP;
     game_tick(pad);
     CHECK(g_round == 70, "the round 50 door should warp to round 70 (%u)", g_round);
 
@@ -973,13 +983,13 @@ static void test_secret_room(void)
     run_until(GS_PLAY, 800);
     g_players[0].x = TO_POS(192);
     g_players[0].y = TO_POS(PLAYER_SPAWN_Y);
-    pad[0] = PAD_UP;
+    pad[0] = SDEVKIT_KEY_UP;
     game_tick(pad);
     CHECK(g_round == 20 && g_state == GS_PLAY, "no door in round 20 after a lost life");
 }
 
 /* Skipping never goes past round 100. */
-static void test_round_limit(void)
+static void test_round_limit()
 {
     start_at_round(99, 0);
     CHECK(run_until(GS_PLAY, 600), "round 99 did not start");
@@ -989,7 +999,7 @@ static void test_round_limit(void)
 }
 
 /* The new items: Soap Star, Steam Whistle, Fire Glove, Bubble Ring, and their counters. */
-static void test_special_items(void)
+static void test_special_items()
 {
     uint8_t tiers;
     int f;
@@ -1027,7 +1037,7 @@ static void test_special_items(void)
     memset(g_players[0].score, 0, 8);
     g_state = GS_PLAY;
     for (f = 0; f < 60 && enemies_count(); f++) {
-        player_update(&g_players[0], f == 1 ? PAD_Y : 0, f == 1 ? PAD_Y : 0);
+        player_update(&g_players[0], f == 1 ? SDEVKIT_KEY_Y : 0, f == 1 ? SDEVKIT_KEY_Y : 0);
         effects_update();
     }
     CHECK(enemies_count() == 0 && count_thrown(&tiers) == 1 && tiers == (1u << GEM_TIER), "the glove fireball should defeat the enemy");
@@ -1046,10 +1056,10 @@ static const sdevkit__dbg_entry *view_entry(const char *name)
     return NULL;
 }
 
-static void test_debug_view(void)
+static void test_debug_view()
 {
     uint16_t idle[NUM_PLAYERS] = { 0, 0 };
-    uint16_t start[NUM_PLAYERS] = { PAD_START, 0 };
+    uint16_t start[NUM_PLAYERS] = { SDEVKIT_KEY_START, 0 };
 
     sdevkit__dbg_reset();
     game_init(1);
@@ -1101,10 +1111,10 @@ static void test_debug_view(void)
 }
 
 /* Title music around the title, game music in the rounds. */
-static void test_music(void)
+static void test_music()
 {
     uint16_t idle[NUM_PLAYERS] = { 0, 0 };
-    uint16_t pad[NUM_PLAYERS] = { PAD_START, 0 };
+    uint16_t pad[NUM_PLAYERS] = { SDEVKIT_KEY_START, 0 };
     game_init(1);
     game_tick(idle);   /* the title asks for its music in its first tick */
     CHECK(sdevkit__music.track == MUSIC_TITLE, "title screen should ask for the title music");
@@ -1117,11 +1127,11 @@ static void test_music(void)
     /* the options screen is a menu like the title: the title music */
     game_init(1);
     game_tick(idle);
-    pad[0] = PAD_SELECT;
+    pad[0] = SDEVKIT_KEY_SELECT;
     game_tick(pad);
     CHECK(g_state == GS_OPTIONS && sdevkit__music.track == MUSIC_TITLE,
           "the options screen should keep the title music (state %d, track %d)", g_state, sdevkit__music.track);
-    pad[0] = PAD_START;
+    pad[0] = SDEVKIT_KEY_START;
     game_tick(pad);   /* back to the title */
 }
 
@@ -1153,7 +1163,7 @@ static int try_room(uint8_t round, uint16_t seed, int *deaths)
     game_debug_set(DBG_INFINITE_LIVES, 1);
     game_debug_start_round(round);
     for (f = 0; f < TRY_FRAMES && !left; f++) {
-        pad[0] = (uint16_t)((g_state == GS_TITLE && (f % 120) < 2) ? PAD_START : 0);
+        pad[0] = (uint16_t)((g_state == GS_TITLE && (f % 120) < 2) ? SDEVKIT_KEY_START : 0);
         game_tick(pad);
         *deaths += (game_sfx() >> SFX_DEATH) & 1;
         if (getenv("BB_DEATHS") && ((game_sfx() >> SFX_DEATH) & 1) && *deaths <= 25) {
@@ -1202,7 +1212,7 @@ static int try_room(uint8_t round, uint16_t seed, int *deaths)
     return left;
 }
 
-static void test_cpu_rooms(void)
+static void test_cpu_rooms()
 {
     static const char *const names[DEBUG_DEATH_CAUSES] = {
         "?", "walker", "bouncer", "thrower", "flutter", "hopper", "spitter", "dropper",
@@ -1256,7 +1266,7 @@ static void setup_two_players(uint8_t level)
 
 /* Co-op rescue: trapped instead of killed, freed by the partner;
  * an expired bubble costs a life; shots still kill. */
-static void test_rescue(void)
+static void test_rescue()
 {
     int f;
 
@@ -1312,7 +1322,7 @@ static void test_rescue(void)
 
 /* Dash: free, invulnerable, a grace time, a cooldown that keeps
  * dashes from being chained into lasting invulnerability. */
-static void test_dash(void)
+static void test_dash()
 {
     int f, unprotected, dashes;
     uint16_t x0;
@@ -1321,7 +1331,7 @@ static void test_dash(void)
     setup_room(0);
     g_players[0].x = TO_POS(60);
     x0 = g_players[0].x;
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     CHECK(g_players[0].dash > 0, "a dash needs nothing but the button");
     for (f = 0; f < 4; f++) {
         player_update(&g_players[0], 0, 0);
@@ -1340,7 +1350,7 @@ static void test_dash(void)
     /* after the dash: still safe long enough to jump clear */
     setup_room(0);
     g_players[0].x = TO_POS(60);
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     CHECK(player_dash_invulnerable(&g_players[0]), "invulnerable from the first dash frame");
     for (f = 0; f < DASH_FRAMES - 1; f++) {
         player_update(&g_players[0], 0, 0);
@@ -1348,7 +1358,7 @@ static void test_dash(void)
     CHECK(g_players[0].dash == 0 && g_players[0].invulnerable >= DASH_GRACE - 1, "the dash ends with a grace time");
     enemy_spawn(g_players[0].x, g_players[0].y, ENEMY_TYPE_WALKER, 0, 0);
     for (f = 0; f < DASH_GRACE + 5; f++) {   /* jump at once, keep B held */
-        player_update(&g_players[0], PAD_B, (uint16_t)(f == 0 ? PAD_B : 0));
+        player_update(&g_players[0], SDEVKIT_KEY_B, (uint16_t)(f == 0 ? SDEVKIT_KEY_B : 0));
     }
     CHECK(g_players[0].state == PS_ALIVE && g_players[0].invulnerable == 0,
           "jumping right after a dash next to an enemy should get clear before the grace time ends");
@@ -1357,12 +1367,12 @@ static void test_dash(void)
     /* cooldown: no new dash right after one; a short glow when it is ready */
     setup_room(0);
     g_players[0].x = TO_POS(40);
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     for (f = 0; f < DASH_FRAMES + 2; f++) {
         player_update(&g_players[0], 0, 0);
     }
     CHECK(!player_can_dash(&g_players[0]), "no dash during the cooldown");
-    player_update(&g_players[0], PAD_L, PAD_L);
+    player_update(&g_players[0], SDEVKIT_KEY_L, SDEVKIT_KEY_L);
     CHECK(g_players[0].dash == 0, "a dash pressed during the cooldown does not start");
     for (f = 0; f < DASH_COOLDOWN; f++) {
         player_update(&g_players[0], 0, 0);
@@ -1376,7 +1386,7 @@ static void test_dash(void)
     unprotected = 0;
     dashes = 0;
     for (f = 0; f < 600; f++) {
-        uint16_t b = (uint16_t)((f / 100) & 1 ? PAD_L : PAD_R);
+        uint16_t b = (uint16_t)((f / 100) & 1 ? SDEVKIT_KEY_L : SDEVKIT_KEY_R);
         uint8_t before = g_players[0].dash;
         player_update(&g_players[0], b, b);
         dashes += (g_players[0].dash && !before);
@@ -1392,7 +1402,7 @@ static void test_dash(void)
     g_bubbles[0] = make_trapped(100, (uint8_t)(PLAYER_SPAWN_Y - 16));
     g_bubbles[0].state = BS_FLOAT;
     g_bubbles[0].trapped = 0;
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     for (f = 0; f < DASH_FRAMES; f++) {
         player_update(&g_players[0], 0, 0);
     }
@@ -1401,7 +1411,7 @@ static void test_dash(void)
 
 /* Everything one dash pops is one chain, also bubbles that do not touch:
  * the second enemy is worth double, as in a chain reaction. */
-static void test_dash_combo(void)
+static void test_dash_combo()
 {
     int f, i;
     uint8_t best_tier = 0, thrown = 0;
@@ -1410,7 +1420,7 @@ static void test_dash_combo(void)
     g_players[0].x = TO_POS(60);
     g_bubbles[0] = make_trapped(80, PLAYER_SPAWN_Y);
     g_bubbles[1] = make_trapped(108, PLAYER_SPAWN_Y);   /* 28 px apart: too far for a chain reaction */
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     for (f = 0; f < 40; f++) {
         player_update(&g_players[0], 0, 0);
         bubbles_update();
@@ -1427,7 +1437,7 @@ static void test_dash_combo(void)
 
 /* Shield enemy: bubbles from the front burst on the plate, from behind they
  * trap; a dash knocks the plate off and leaves a dazed plain walker. */
-static void test_shield(void)
+static void test_shield()
 {
     int f;
     Enemy *e;
@@ -1459,7 +1469,7 @@ static void test_shield(void)
     g_players[0].x = TO_POS(60);
     e = &g_enemies[0];
     enemy_spawn(TO_POS(90), g_players[0].y, ENEMY_TYPE_SHIELD, 0, 1);
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     for (f = 0; f < DASH_FRAMES; f++) {
         player_update(&g_players[0], 0, 0);
     }
@@ -1487,7 +1497,7 @@ static void test_shield(void)
 }
 
 /* Options live in SRAM. */
-static void test_options(void)
+static void test_options()
 {
     game_init(1);
     g_opt.rescue = 1;
@@ -1503,9 +1513,9 @@ static void test_options(void)
 }
 
 /* Player 2 as CPU: joins with player 1, a human takes over with Start. */
-static void test_cpu_partner(void)
+static void test_cpu_partner()
 {
-    uint16_t pad[NUM_PLAYERS] = { PAD_START, 0 };
+    uint16_t pad[NUM_PLAYERS] = { SDEVKIT_KEY_START, 0 };
     int f;
 
     game_init(1);
@@ -1516,7 +1526,7 @@ static void test_cpu_partner(void)
     for (f = 0; f < 300; f++) {
         game_tick(pad);
     }
-    pad[1] = PAD_START;
+    pad[1] = SDEVKIT_KEY_START;
     game_tick(pad);
     CHECK(!g_players[1].cpu && g_state == GS_PLAY, "Start on controller 2 hands player 2 to a human (no pause)");
     for (f = 0; f < 10; f++) {
@@ -1530,7 +1540,7 @@ static void test_cpu_partner(void)
     g_players[1].cpu = 1;
     g_players[1].state = PS_OFF;
     g_players[1].lives = 0;
-    pad[1] = PAD_START;
+    pad[1] = SDEVKIT_KEY_START;
     game_tick(pad);
     CHECK(g_players[1].state != PS_OFF && !g_players[1].cpu,
           "Start on controller 2 after the CPU is out lets a human join (state %d, cpu %d)",
@@ -1540,7 +1550,7 @@ static void test_cpu_partner(void)
 
 /* A round change carries nothing over: a death in progress costs the life,
  * a dash in progress ends, the rescue bubble opens. */
-static void test_round_change_resets(void)
+static void test_round_change_resets()
 {
     setup_two_players(0);
     g_players[0].state = PS_DYING;
@@ -1579,16 +1589,16 @@ static Bubble *push_setup(int bubble_dy, uint8_t kind)
     return &g_bubbles[0];
 }
 
-static void fly_push(void)
+static void fly_push()
 {
     int f;
-    player_update(&g_players[0], PAD_X, PAD_X);
+    player_update(&g_players[0], SDEVKIT_KEY_X, SDEVKIT_KEY_X);
     for (f = 0; f < 30 && push_active(0); f++) {
         bubbles_update();
     }
 }
 
-static void test_push_bubble(void)
+static void test_push_bubble()
 {
     Bubble *b;
     int f, i, food = 0;
@@ -1653,7 +1663,7 @@ static void test_push_bubble(void)
             g_players[0].x = TO_POS(40);
             g_players[0].facing_left = 0;
             for (f = 0; f < 60; f++) {
-                uint16_t pad = (uint16_t)(f == 0 ? PAD_Y : f == k + 1 ? PAD_X : 0);
+                uint16_t pad = (uint16_t)(f == 0 ? SDEVKIT_KEY_Y : f == k + 1 ? SDEVKIT_KEY_X : 0);
                 player_update(&g_players[0], pad, pad);
                 bubbles_update();
                 if (!x_float && g_bubbles[0].state == BS_FLOAT) {
@@ -1671,7 +1681,7 @@ static void test_push_bubble(void)
     /* a wall stops a sliding bubble */
     b = push_setup(0, BK_NORMAL);
     b->x = TO_POS(220);
-    b->vx = FX(3, 0);
+    b->vx = SDEVKIT_FX8_8(3, 0);
     for (f = 0; f < 20; f++) {
         bubbles_update();
     }
@@ -1708,12 +1718,12 @@ static void test_push_bubble(void)
 
     /* one at a time */
     push_setup(0, BK_NORMAL);
-    player_update(&g_players[0], PAD_X, PAD_X);
+    player_update(&g_players[0], SDEVKIT_KEY_X, SDEVKIT_KEY_X);
     CHECK(push_active(0) && !push_shoot(0, g_players[0].x, g_players[0].y, AIR_RIGHT), "only one push bubble at a time");
 
     /* through the whole game: X during play shows the push bubble */
     {
-        uint16_t pad[NUM_PLAYERS] = { PAD_START, 0 };
+        uint16_t pad[NUM_PLAYERS] = { SDEVKIT_KEY_START, 0 };
         const Sprite *oam;
         int drawn = 0;
         for (i = 0; i < SRAM_SIZE; i++) {
@@ -1727,7 +1737,7 @@ static void test_push_bubble(void)
             game_tick(pad);
         }
         g_players[0].invulnerable = 200;
-        pad[0] = PAD_X;
+        pad[0] = SDEVKIT_KEY_X;
         game_tick(pad);
         oam = game_oam();
         for (i = 0; i < MAX_SPRITES; i++) {
@@ -1740,7 +1750,7 @@ static void test_push_bubble(void)
 }
 
 /* Vacuum (docs/brainstorm/vacuum_2026-11-14.md). */
-static void vacuum_setup(void)
+static void vacuum_setup()
 {
     setup_room(0);
     g_players[0].x = TO_POS(100);
@@ -1748,7 +1758,7 @@ static void vacuum_setup(void)
 }
 
 /* Past the grow animation: the vacuum is at full, round size. */
-static void vacuum_grown(void)
+static void vacuum_grown()
 {
     int k;
     for (k = 0; k < VACUUM_GROW; k++) {
@@ -1789,7 +1799,7 @@ static int vacuum_half_h(const ColorWindow *w, int cy)
 
 /* The vacuum grows from a point, wobbles (tall, then wide) and shrinks
  * and fades at the end; the pull follows the shape shown. */
-static void test_vacuum_animation(void)
+static void test_vacuum_animation()
 {
     static ColorWindow w[NUM_WINDOWS];
     int k, cxp, cyp, hw, full_b;
@@ -1863,17 +1873,17 @@ static void test_vacuum_animation(void)
     CHECK(g_bubbles[0].x < x0, "once grown it pulls the bubble in");
 }
 
-static void test_vacuum(void)
+static void test_vacuum()
 {
     Bubble *near_b, *far_b;
     uint16_t cx, cy, x0;
     int f, r, tx;
-    fx8_8 step_far, step_near;
+    sdevkit_fx8_8 step_far, step_near;
 
     /* A places it where the player stands; bubbles inside the circle gather
      * at its centre, bubbles outside keep following the room's air */
     vacuum_setup();
-    player_update(&g_players[0], PAD_A, PAD_A);
+    player_update(&g_players[0], SDEVKIT_KEY_A, SDEVKIT_KEY_A);
     cx = g_players[0].x;
     cy = g_players[0].y;
     CHECK(vacuum_active(0), "A starts a vacuum");
@@ -1939,7 +1949,7 @@ static void test_vacuum(void)
 
     /* through the whole game: A in a game reports a window */
     {
-        uint16_t pad[NUM_PLAYERS] = { PAD_START, 0 };
+        uint16_t pad[NUM_PLAYERS] = { SDEVKIT_KEY_START, 0 };
         for (f = 0; f < SRAM_SIZE; f++) {
             sdevkit_sram()[f] = 0;
         }
@@ -1951,7 +1961,7 @@ static void test_vacuum(void)
             game_tick(pad);
         }
         g_players[0].invulnerable = 200;
-        pad[0] = PAD_A;
+        pad[0] = SDEVKIT_KEY_A;
         game_tick(pad);
         CHECK(game_windows()[0].add_b > 0, "A in a game shows the vacuum window");
         CHECK(game_sfx() & (1u << SFX_VACUUM), "placing a vacuum plays its sound");
@@ -1971,11 +1981,11 @@ static void test_vacuum(void)
     bubble_spawn_special(BK_NORMAL, 0, (uint16_t)(g_players[0].x + TO_POS(38)), g_players[0].y);
     x0 = g_bubbles[0].x;
     bubbles_update();
-    step_far = (fx8_8)(x0 - g_bubbles[0].x);
+    step_far = (sdevkit_fx8_8)(x0 - g_bubbles[0].x);
     g_bubbles[0].x = (uint16_t)(g_players[0].x + TO_POS(12));
     x0 = g_bubbles[0].x;
     bubbles_update();
-    step_near = (fx8_8)(x0 - g_bubbles[0].x);
+    step_near = (sdevkit_fx8_8)(x0 - g_bubbles[0].x);
     CHECK(step_near > step_far && step_far > 0, "bubbles speed up near the centre (%d at 38 px, %d at 12 px)", step_far,
           step_near);
 
@@ -1984,7 +1994,7 @@ static void test_vacuum(void)
     vacuum_start(0, g_players[0].x, g_players[0].y);
     vacuum_grown();
     bubble_spawn_special(BK_NORMAL, 0, (uint16_t)(g_players[0].x + TO_POS(20)), g_players[0].y);
-    g_bubbles[0].vx = FX(3, 0);
+    g_bubbles[0].vx = SDEVKIT_FX8_8(3, 0);
     x0 = g_bubbles[0].x;
     bubbles_update();
     CHECK(g_bubbles[0].x > x0, "a pushed bubble slides on through a vacuum");
@@ -1998,7 +2008,7 @@ static void test_vacuum(void)
     g_players[1].rescue = 200;
     g_players[1].x = TO_POS(130);
     g_players[1].y = TO_POS(PLAYER_SPAWN_Y - 20);
-    player_update(&g_players[0], PAD_A, PAD_A);
+    player_update(&g_players[0], SDEVKIT_KEY_A, SDEVKIT_KEY_A);
     for (f = 0; f < 60 && g_players[1].state == PS_RESCUE; f++) {
         bubbles_update();
         player_update(&g_players[0], 0, 0);
@@ -2051,7 +2061,7 @@ static void test_vacuum(void)
 /* Shots stop at walls, Up aims both shots, and only a push gets
  * a bubble through a platform. Played out in round 16's start shaft (a
  * pillar to the right, a ledge above, the thrower's ledge the way out). */
-static void test_walls_and_up(void)
+static void test_walls_and_up()
 {
     Player *p = &g_players[0];
     int16_t cx, cy, wall_x, ceil_y, ledge_top;
@@ -2073,7 +2083,7 @@ static void test_walls_and_up(void)
     setup_room(15);
     p->x = TO_POS(wall_x - 8 - 20);
     p->facing_left = 0;
-    player_update(p, PAD_Y, PAD_Y);
+    player_update(p, SDEVKIT_KEY_Y, SDEVKIT_KEY_Y);
     for (f = 0; f < 15; f++) {
         bubbles_update();
     }
@@ -2084,7 +2094,7 @@ static void test_walls_and_up(void)
     setup_room(15);
     p->x = TO_POS(wall_x - 8 - 6);
     p->facing_left = 0;
-    player_update(p, PAD_Y, PAD_Y);
+    player_update(p, SDEVKIT_KEY_Y, SDEVKIT_KEY_Y);
     for (i = 0; i < MAX_BUBBLES; i++) {
         live += g_bubbles[i].state != BS_OFF;
     }
@@ -2096,7 +2106,7 @@ static void test_walls_and_up(void)
     /* Up + Y: the shot flies up and stops under the ledge */
     setup_room(15);
     enemy_spawn(p->x, TO_POS(ledge_top - 15), ENEMY_TYPE_WALKER, 0, 0);   /* on the ledge above */
-    player_update(p, PAD_UP | PAD_Y, PAD_Y);
+    player_update(p, SDEVKIT_KEY_UP | SDEVKIT_KEY_Y, SDEVKIT_KEY_Y);
     for (f = 0; f < 15 && g_bubbles[0].state == BS_SHOOT; f++) {
         bubbles_update();
     }
@@ -2105,7 +2115,7 @@ static void test_walls_and_up(void)
     CHECK(g_enemies[0].active, "the enemy on the ledge is out of reach of the shot");
 
     /* ... and Up + push shoves it up through the ledge, into the enemy */
-    player_update(p, PAD_UP | PAD_X, PAD_X);
+    player_update(p, SDEVKIT_KEY_UP | SDEVKIT_KEY_X, SDEVKIT_KEY_X);
     for (f = 0; f < 40 && g_enemies[0].active; f++) {
         bubbles_update();
     }
@@ -2115,7 +2125,7 @@ static void test_walls_and_up(void)
 
 /* The CPU partner climbs to a platform five rows up (a full jump): it
  * must keep jump held while rising, like a player who wants the full height. */
-static void test_cpu_climbs(void)
+static void test_cpu_climbs()
 {
     int f, reached = 0;
     uint16_t last = 0, pad;
@@ -2140,7 +2150,7 @@ static void test_cpu_climbs(void)
 }
 
 /* Debug switches. */
-static void test_debug_switches(void)
+static void test_debug_switches()
 {
     setup_room(0);
     game_debug_set(DBG_INVINCIBLE, 1);
@@ -2161,7 +2171,7 @@ static void test_debug_switches(void)
 
 /* Dash details: through inner walls (never ending inside one), the input
  * buffer, and L / R as fixed directions. */
-static void test_dash_rules(void)
+static void test_dash_rules()
 {
     int f;
     uint8_t c, r;
@@ -2169,7 +2179,7 @@ static void test_dash_rules(void)
     /* round 13 has a tower (columns 15-16) rising from the floor */
     setup_room(12);
     g_players[0].x = TO_POS(76);
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     for (f = 0; f < 14; f++) {
         player_update(&g_players[0], 0, 0);
     }
@@ -2185,7 +2195,7 @@ static void test_dash_rules(void)
     setup_room(0);
     g_players[0].dash_cooldown = 3;
     g_players[0].x = TO_POS(60);
-    player_update(&g_players[0], PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     CHECK(g_players[0].dash == 0, "no dash during the cooldown");
     for (f = 0; f < 3; f++) {
         player_update(&g_players[0], 0, 0);
@@ -2196,7 +2206,7 @@ static void test_dash_rules(void)
     setup_room(0);
     g_players[0].x = TO_POS(120);
     g_players[0].facing_left = 1;
-    player_update(&g_players[0], PAD_LEFT | PAD_R, PAD_R);
+    player_update(&g_players[0], SDEVKIT_KEY_LEFT | SDEVKIT_KEY_R, SDEVKIT_KEY_R);
     CHECK(g_players[0].dash > 0 && g_players[0].dash_dir > 0, "R dashes right whatever the D-pad holds");
     CHECK(g_players[0].facing_left == 1, "and keeps the facing");
 
@@ -2204,13 +2214,13 @@ static void test_dash_rules(void)
     setup_room(0);
     g_players[0].x = TO_POS(120);
     g_players[0].facing_left = 0;
-    player_update(&g_players[0], PAD_RIGHT | PAD_L, PAD_L);
+    player_update(&g_players[0], SDEVKIT_KEY_RIGHT | SDEVKIT_KEY_L, SDEVKIT_KEY_L);
     CHECK(g_players[0].dash > 0 && g_players[0].dash_dir < 0, "L dashes left whatever the D-pad holds");
 }
 
 /* "ROUND n" and the floor name get a darkened box (a subtract-and-halve
  * colour window) so they stay readable on any room; it goes with the text. */
-static void test_intro_box(void)
+static void test_intro_box()
 {
     const ColorWindow *w;
     int y, lines = 0, outside = 0;
@@ -2241,7 +2251,7 @@ static void test_intro_box(void)
 }
 
 /* Six letters: an extra life and the round ends. */
-static void test_blasen_complete(void)
+static void test_blasen_complete()
 {
     uint8_t k, lives;
 
@@ -2282,7 +2292,7 @@ static uint8_t trapped_chain_letters(uint8_t n, uint8_t player, uint32_t *sfx_at
 /* Letters per multikill: 3 enemies give 1, 4 give 2, 5 or more give 3,
  * all for the player who started the chain; the third enemy plays the
  * multikill sound instead of the kill sound. */
-static void test_multikill_letters_per_count(void)
+static void test_multikill_letters_per_count()
 {
     static const uint8_t expect[7] = { 0, 0, 0, 1, 2, 3, 3 };
     uint8_t n;
@@ -2300,7 +2310,7 @@ static void test_multikill_letters_per_count(void)
 
 /* A kill is a kill: one water stream, one Soap Star or one Steam Whistle
  * touch that defeats three or more enemies is a multikill too. */
-static void test_multikill_any_cause(void)
+static void test_multikill_any_cause()
 {
     uint8_t i;
     int f;
@@ -2400,7 +2410,7 @@ static uint8_t letters_arriving(uint8_t player, uint8_t have, uint8_t earned, ui
 /* The letters a multikill earns are ones the player still misses, all
  * different while possible; with only B missing, a 5-multikill brings
  * three Bs. */
-static void test_letters_for_the_player(void)
+static void test_letters_for_the_player()
 {
     uint8_t mask, n;
 
@@ -2413,7 +2423,7 @@ static void test_letters_for_the_player(void)
 }
 
 /* Whoever pops a letter gets it; a letter they already have is wasted. */
-static void test_letter_popper_gets_it(void)
+static void test_letter_popper_gets_it()
 {
     int f;
 
@@ -2451,7 +2461,7 @@ static int row_has(uint8_t row, const char *text)
 
 /* Completed BLASEN or the umbrella: the room stands still for 2 s under a
  * message in the darkened box, then the next room scrolls in. */
-static void test_round_skip_message(void)
+static void test_round_skip_message()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     uint16_t ex;
@@ -2508,7 +2518,7 @@ static uint8_t pair_chains(uint8_t dx, uint8_t dy)
     return (uint8_t)(g_bubbles[1].state != BS_TRAPPED);
 }
 
-static void test_chain_reach_coyote(void)
+static void test_chain_reach_coyote()
 {
     CHECK(pair_chains(16, 0), "side by side, touching (16 px): chain");
     CHECK(pair_chains(17, 0), "side by side with a 1 px gap: still chains");
@@ -2539,7 +2549,7 @@ static uint8_t sticky_gap(uint8_t off)
     return (uint8_t)(dx < 0 ? -dx : dx);
 }
 
-static void test_sticky_bubbles(void)
+static void test_sticky_bubbles()
 {
     uint8_t on = sticky_gap(0), off = sticky_gap(1);
     CHECK(on <= 14, "bubbles 20 px apart should cling together (gap %u)", on);
@@ -2596,12 +2606,12 @@ static int cpu_dashes_right(int letter_in_path)
         enemies_update();
         g_players[1].shoot_cooldown = 30;   /* no shooting back: only moves */
         pad = cpu_pad(&g_players[1]);
-        dashed = (pad & PAD_R) != 0;
+        dashed = (pad & SDEVKIT_KEY_R) != 0;
     }
     return dashed;
 }
 
-static void test_cpu_letters(void)
+static void test_cpu_letters()
 {
     CHECK(cpu_pops_letter(0x00), "the CPU partner should fetch an L it still needs");
     CHECK(!cpu_pops_letter(0x02), "the CPU partner should leave an L it already has");
@@ -2619,7 +2629,7 @@ static int boxes_meet(const DebugBox *a, const DebugBox *b)
     return a->x < b->x + b->w && b->x < a->x + a->w && a->y < b->y + b->h && b->y < a->y + a->h;
 }
 
-static void test_hitboxes_match_touch(void)
+static void test_hitboxes_match_touch()
 {
     static const int8_t offsets[][2] = { { 9, 0 }, { 10, 0 }, { 0, 11 }, { 0, 12 }, { 9, 11 }, { 10, 12 } };
     DebugBox boxes[32];
@@ -2651,7 +2661,7 @@ static void test_hitboxes_match_touch(void)
 static uint16_t pic_a[SDEVKIT__W * SDEVKIT__H], pic_b[SDEVKIT__W * SDEVKIT__H];
 
 /* Vertical blanks (without game ticks) until nothing waits to be uploaded. */
-static void settle_video(void)
+static void settle_video()
 {
     int k;
     for (k = 0; k < 20; k++) {
@@ -2680,7 +2690,7 @@ static uint16_t math_pixel(uint16_t c, uint8_t r, uint8_t g, uint8_t b, uint8_t 
  * colour math. Outside the windows nothing may change; inside, a pixel is
  * either untouched (a sprite or text) or changed exactly by the window's
  * colour. Returns the number of changed pixels, -1 on a wrong one. */
-static int window_effect(void)
+static int window_effect()
 {
     const ColorWindow *w = game_windows();
     uint8_t r = 0, g = 0, b = 0, math = 0, i;
@@ -2718,7 +2728,7 @@ static int window_effect(void)
     return changed;
 }
 
-static void test_video_round_intro_box(void)
+static void test_video_round_intro_box()
 {
     int n;
     start_at_round(16, 0);
@@ -2729,9 +2739,9 @@ static void test_video_round_intro_box(void)
     CHECK(n > 100, "the box darkens the room behind the round text (%d pixels changed)", n);
 }
 
-static void test_video_vacuum_glow(void)
+static void test_video_vacuum_glow()
 {
-    uint16_t pad[NUM_PLAYERS] = { PAD_A, 0 };
+    uint16_t pad[NUM_PLAYERS] = { SDEVKIT_KEY_A, 0 };
     int n, f;
     start_at_round(4, 0);
     CHECK(run_until(GS_PLAY, 900), "round 4 did not start");
@@ -2762,7 +2772,7 @@ static int oam_palette_at(uint8_t x, uint8_t y)
     return -1;
 }
 
-static void test_video_palettes(void)
+static void test_video_palettes()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     Enemy *e = 0;
@@ -2797,7 +2807,7 @@ static void test_video_palettes(void)
 /* Over a long run through title, story, rounds, game overs and the high
  * score table: the VRAM maps always match the game's maps (every write is
  * marked), and every sprite the game draws is in the loaded sheet. */
-static void test_video_consistency(void)
+static void test_video_consistency()
 {
     uint16_t pad[NUM_PLAYERS] = { 0, 0 };
     uint32_t f, lost = 0, checked = 0;
@@ -2806,7 +2816,10 @@ static void test_video_consistency(void)
     game_init(99);
     g_video_missing = 0;
     for (f = 0; f < 60u * 60u * 6u; f++) {
-        pad[0] = (uint16_t)((f % 90) < 3 ? PAD_START : (f / 40) % 3 == 0 ? PAD_LEFT | PAD_Y : (f / 40) % 3 == 1 ? PAD_RIGHT | PAD_B : PAD_Y);
+        pad[0] = (uint16_t)((f % 90) < 3          ? SDEVKIT_KEY_START
+                            : (f / 40) % 3 == 0 ? SDEVKIT_KEY_LEFT | SDEVKIT_KEY_Y
+                            : (f / 40) % 3 == 1 ? SDEVKIT_KEY_RIGHT | SDEVKIT_KEY_B
+                                                : SDEVKIT_KEY_Y);
         sdevkit__display();   /* the tick runs while the picture is drawn */
         game_tick(pad);
         lost += sdevkit__stats().dma_lost;   /* writes during the picture */
@@ -2830,7 +2843,7 @@ static void test_video_consistency(void)
  * samples go up at its end (on the SNES about two seconds; before, the screen was black then
  * and came on in the first vertical blank). Rachael cannot show the order inside game_init: she
  * writes the samples straight into the audio RAM. */
-static void test_video_title_at_init(void)
+static void test_video_title_at_init()
 {
     sdevkit__reset();   /* a start from power on */
     game_init(5);
@@ -2840,7 +2853,7 @@ static void test_video_title_at_init(void)
     CHECK(video_check_maps() == 0, "VRAM holds the title's maps after game_init");
 }
 
-static void test_debug_goto_round(void)
+static void test_debug_goto_round()
 {
     DebugObject objs[64];
     uint8_t n, i, enemies = 0, players = 0;
@@ -2867,13 +2880,14 @@ static void test_debug_goto_round(void)
           game_debug_state_name(DOBJ_PLAYER, objs[0].state));
 }
 
-int main(void)
+int main()
 {
     sdevkit__reset();   /* power on, as the frontends do: the sound runs on Rachael's SPC700 */
     game_debug_skip_story(1);
     const char *t = getenv("BB_TRACE");
     trace = t ? strtoul(t, 0, 10) : 0;
     test_score();
+    test_bg_palette_bits();
     test_levels();
     test_jump_up_stays_in_room();
     test_chain();

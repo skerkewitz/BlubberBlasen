@@ -148,9 +148,10 @@ void bg_mark_all(uint8_t layer)
     }
 }
 
-/* The game's map entries keep their palette where the console's do (stage_rows
- * copies it as it is). */
-typedef char bg_pal_is_the_consoles[BG_ENTRY(0, 7) == SDEVKIT_BG_TIL_PAL(7) ? 1 : -1];
+/* The game's map entries keep their palette where the console's do, in bits 10-12 (stage_rows
+ * copies it as it is). SDEVKIT_BG_TIL_PAL is a function since kit 0.12.0, so the build checks the
+ * bits and test_bg_palette_bits compares them with the kit's function. */
+static_assert(BG_ENTRY(0, 7) == (7u << 10), "the palette is in bits 10-12, as on the console");
 
 /* A title tile of g_bg0 (CHR_TITLE_BASE on) as the VRAM entry of BG1. */
 static uint16_t title_entry(uint16_t t)
@@ -163,7 +164,7 @@ static uint16_t title_entry(uint16_t t)
  * last batch has been copied. Most ticks change no row at all: the counts
  * end the scan as soon as every marked row is staged, and skip it when none
  * is marked (checking all 92 flags every tick cost a tenth of a tick). */
-static void stage_rows(void)
+static void stage_rows()
 {
     if (stage_next < stage_count) {
         return;
@@ -271,13 +272,13 @@ void video_tileset(uint8_t page, uint8_t tileset)
     title_wanted = 0;
 }
 
-void video_title(void)
+void video_title()
 {
     title_wanted = 1;
 }
 
 /* --- Sprite sheets -------------------------------------------------------------- */
-static uint8_t wanted_sheet(void)
+static uint8_t wanted_sheet()
 {
     switch (g_state) {
     case GS_TITLE:
@@ -348,7 +349,7 @@ static uint8_t want6;                      /* the enemies' tint this frame asks 
 static uint8_t tint_later[MAX_SPRITES];       /* OAM entries whose palette waits for the frame's tints */
 static uint8_t tint_later_base[MAX_SPRITES];  /* and their palette class (OP_ENEMIES or OP_P1) */
 static uint8_t tint_later_pal[MAX_SPRITES];   /* and their logical palette */
-typedef char flip_bits_are_the_snes[SPR_ATTR_FLIP_Y == 0x80u && SPR_ATTR_FLIP_X == 0x40u ? 1 : -1];
+static_assert(SPR_ATTR_FLIP_Y == 0x80u && SPR_ATTR_FLIP_X == 0x40u, "the flip bits are the SNES's");
 
 /* The palette bits of an entry (attribute bits 1..3) for the two palette classes whose SNES
  * palette depends on the logical one, by logical palette: sprite_palette as a table. TINTED: the
@@ -356,8 +357,9 @@ typedef char flip_bits_are_the_snes[SPR_ATTR_FLIP_Y == 0x80u && SPR_ATTR_FLIP_X 
  * none of them is TINTED. */
 #define TINTED 0xFFu
 #define PAL_BITS(op) ((uint8_t)((op) << 1))
-typedef char pal_order[PAL_NONE == 0 && PAL_RED == 1 && PAL_P2 == 3 && PAL_YELLOW == 4 && PAL_ORANGE == 6 &&
-                       PAL_GREY == 7 && SPR_ATTR_PAL_MASK >> SPR_ATTR_PAL_SHIFT == 7 ? 1 : -1];
+static_assert(PAL_NONE == 0 && PAL_RED == 1 && PAL_P2 == 3 && PAL_YELLOW == 4 && PAL_ORANGE == 6 &&
+              PAL_GREY == 7 && SPR_ATTR_PAL_MASK >> SPR_ATTR_PAL_SHIFT == 7,
+              "p1_bits and enemy_bits list the logical palettes in this order");
 static const uint8_t p1_bits[8] = {
     PAL_BITS(OP_P1), PAL_BITS(OP_P1), PAL_BITS(OP_P1), PAL_BITS(OP_P2),
     TINTED, PAL_BITS(OP_P1), TINTED, PAL_BITS(OP_PLAYER_GREY)
@@ -370,13 +372,13 @@ static const uint8_t enemy_bits[8] = {
 static Sprite sprite_list[MAX_SPRITES];
 static uint8_t sprite_list_prev = MAX_SPRITES;   /* entries used last frame; all before the first */
 
-const Sprite *video_sprite_list(void)
+const Sprite *video_sprite_list()
 {
     return sprite_list;
 }
 #endif
 
-void video_sprites_begin(void)
+void video_sprites_begin()
 {
     uint8_t s = wanted_sheet();
     if (s != sheet) {
@@ -455,7 +457,7 @@ void oam_add(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr)
     (void)put_sprite(x, y, tile, attr, bits);
 }
 
-void video_sprites_end(void)
+void video_sprites_end()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         tint_p[i] = (uint8_t)(g_player_tint[i] == PAL_YELLOW ? GFX_TINT_YELLOW
@@ -530,7 +532,7 @@ static uint8_t window_on(const ColorWindow *w)
     return (uint8_t)(w->add_r || w->add_g || w->add_b || (w->math & CMATH_HALF));
 }
 
-static void build_windows(void)
+static void build_windows()
 {
     const ColorWindow *w = g_windows;
     uint8_t on = 0, math = 0;
@@ -561,7 +563,7 @@ static void build_windows(void)
 }
 
 /* BG1 (the room) only from g_window_top down: the main screen register per line. */
-static void build_hud_line(void)
+static void build_hud_line()
 {
     const uint8_t all = SDEVKIT_BG1_ENABLE | SDEVKIT_BG3_ENABLE | SDEVKIT_OBJ_ENABLE, top = g_window_top;
     uint8_t *p = tm_table[hdma_back];
@@ -582,7 +584,7 @@ static void build_hud_line(void)
 /* --- Setup, frame and vertical blank ------------------------------------------------- */
 /* Everything that never changes, with the screen off (also when a new game
  * starts from a replay): the next vertical blank turns it on again. */
-void video_init(void)
+void video_init()
 {
     static uint16_t text_pal[8 * 4];
 
@@ -641,7 +643,7 @@ void video_init(void)
     bg_mark_all(1);
 }
 
-void video_frame(void)
+void video_frame()
 {
     regs.scroll_y = g_scroll_y;
     build_windows();
@@ -658,7 +660,7 @@ void video_frame(void)
 }
 
 /* Uploads what the last video_frame prepared (see the top of this file). */
-static void upload(void)
+static void upload()
 {
     uint16_t used = 0;
 
@@ -738,7 +740,7 @@ static void upload(void)
     }
 }
 
-void video_vblank(void)
+void video_vblank()
 {
     upload();
     /* the screen goes on once the first picture is complete, here in the vertical blank */
@@ -752,7 +754,7 @@ void video_vblank(void)
  * uploaded with the screen still off, where every copy fits, and the screen on. So the title
  * stands on the screen while the sound's samples go up (about two seconds on the SNES) instead
  * of a black screen. It names nothing for the tick's checksum, which starts after game_init. */
-void video_first_picture(void)
+void video_first_picture()
 {
     regs.scroll_y = g_scroll_y;
     build_windows();
@@ -767,7 +769,7 @@ void video_first_picture(void)
 }
 
 /* Nothing waits for a vertical blank (tests: the picture is complete). */
-uint8_t video_pending(void)
+uint8_t video_pending()
 {
     uint8_t n = 0;
     n = (uint8_t)(stage_next < stage_count);
@@ -812,7 +814,7 @@ static uint16_t text_entry(uint16_t e)
 /* Map entries in VRAM that differ from the game's maps (should be 0 once
  * nothing is pending: a difference means a write to g_bg0/g_bg1 was not
  * marked, or stage_rows translated an entry wrongly). */
-uint16_t video_check_maps(void)
+uint16_t video_check_maps()
 {
     const uint16_t *vram = sdevkit_dbg_vram();
     uint16_t bad = 0;

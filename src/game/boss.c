@@ -16,12 +16,12 @@
 #define BOSS_RIGHT       (SCREEN_W - 16 - BOSS_SIZE)
 #define BOSS_TOP         (FIELD_Y + 8)
 #define BOSS_BOTTOM      (FIELD_BOTTOM - 8 - BOSS_SIZE - 24)
-#define BOSS_SPEED       FX(0, 128)
-#define BOSS_SPEED_ANGRY FX(0, 220)   /* below half strength */
-#define BOSS_SPEED_MAD   FX(1, 32)    /* nearly beaten */
+#define BOSS_SPEED       SDEVKIT_FX8_8(0, 128)
+#define BOSS_SPEED_ANGRY SDEVKIT_FX8_8(0, 220)   /* below half strength */
+#define BOSS_SPEED_MAD   SDEVKIT_FX8_8(1, 32)    /* nearly beaten */
 #define SPIT_EVERY       100
 #define SPIT_EVERY_ANGRY 64
-#define SOOT_SPEED_X     FX(1, 64)
+#define SOOT_SPEED_X     SDEVKIT_FX8_8(1, 64)
 #define HURT_FRAMES      20
 #define TRAPPED_Y        (FIELD_Y + 64)
 
@@ -36,12 +36,12 @@ static struct {
     uint16_t x, y;          /* top-left of the 32x32 body, 8.8 */
 } boss;
 
-void boss_reset(void)
+void boss_reset()
 {
     boss.state = BOSS_OFF;
 }
 
-void boss_spawn(void)
+void boss_spawn()
 {
     boss.state = BOSS_FIGHT;
     boss.hp = BOSS_HP;
@@ -53,27 +53,27 @@ void boss_spawn(void)
     boss.y = TO_POS(BOSS_TOP);
 }
 
-uint8_t boss_fighting(void)
+uint8_t boss_fighting()
 {
     return (uint8_t)(boss.state == BOSS_FIGHT);
 }
 
-uint8_t boss_hp(void)
+uint8_t boss_hp()
 {
     return boss.state == BOSS_FIGHT ? boss.hp : 0;
 }
 
-uint8_t boss_defeated(void)
+uint8_t boss_defeated()
 {
     return (uint8_t)(boss.state == BOSS_POPPED);
 }
 
-uint16_t boss_center_x(void)
+uint16_t boss_center_x()
 {
     return (uint16_t)(boss.x + TO_POS(BOSS_SIZE / 2));
 }
 
-uint16_t boss_center_y(void)
+uint16_t boss_center_y()
 {
     return (uint16_t)(boss.y + TO_POS(BOSS_SIZE / 2));
 }
@@ -112,22 +112,22 @@ uint8_t boss_hit_by_bolt(uint16_t x, uint16_t y)
     return 1;
 }
 
-static void spit(void)
+static void spit()
 {
     const Player *p = player_nearest(boss.x, boss.y);
     int8_t dir = (int8_t)(PX(p->x) < PX(boss.x) + 8 ? -1 : 1);
     uint16_t mouth_x = (uint16_t)(boss.x + TO_POS(8));
     uint16_t mouth_y = (uint16_t)(boss.y + TO_POS(16));
     for (uint8_t k = 0; k < 3; k++) {
-        item_spawn_soot(mouth_x, mouth_y, (fx8_8)(dir < 0 ? -SOOT_SPEED_X : SOOT_SPEED_X),
-                        (fx8_8)(FX(0, 128) + (fx8_8)(k << 7)));
+        item_spawn_soot(mouth_x, mouth_y, (sdevkit_fx8_8)(dir < 0 ? -SOOT_SPEED_X : SOOT_SPEED_X),
+                        (sdevkit_fx8_8)(SDEVKIT_FX8_8(0, 128) + (sdevkit_fx8_8)(k << 7)));
     }
     sfx(SFX_SHOOT);
 }
 
-void boss_update(void)
+void boss_update()
 {
-    fx8_8 speed;
+    sdevkit_fx8_8 speed;
 
     switch (boss.state) {
     case BOSS_FIGHT:
@@ -160,9 +160,9 @@ void boss_update(void)
     case BOSS_TRAPPED:
         /* The giant bubble drifts to a reachable height and waits. */
         if (PX(boss.y) < TRAPPED_Y) {
-            boss.y = (uint16_t)(boss.y + FX(0, 64));
+            boss.y = (uint16_t)(boss.y + SDEVKIT_FX8_8(0, 64));
         } else if (PX(boss.y) > TRAPPED_Y) {
-            boss.y = (uint16_t)(boss.y - FX(0, 64));
+            boss.y = (uint16_t)(boss.y - SDEVKIT_FX8_8(0, 64));
         }
         for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
             const Player *p = &g_players[i];
@@ -182,7 +182,7 @@ void boss_update(void)
     }
 }
 
-void boss_draw(void)
+void boss_draw()
 {
     uint8_t base, attr = 0;
     uint8_t x = PX(boss.x), y = PX(boss.y);

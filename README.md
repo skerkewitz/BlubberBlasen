@@ -24,7 +24,7 @@ The game has a version number `major.minor.revision`. It is set in one place, `G
 
 ## Architecture in short
 
-- **Language:** C99.
+- **Language:** C23, only the forms every compiler of the game takes: no `bool`, `nullptr`, `constexpr` or enums with a fixed type yet, which MSVC lacks ([ADR-0011](docs/adr/0011-c23-the-portable-subset.md)).
 - **Platform layer:** raylib, used **only** in `src/platform/`. Game code never includes `raylib.h` ([ADR-0001](docs/adr/0001-c99-with-a-thin-platform-layer.md)).
 - **SNES-shaped interface** between game and platform:
   - Input: one 16-bit button word per player per frame (SNES joypad bit layout).
@@ -36,7 +36,7 @@ The game has a version number `major.minor.revision`. It is set in one place, `G
 - **Old-school game loop** ([ADR-0002](docs/adr/0002-old-school-game-loop-and-data.md)):
   - One main loop, top-level state machine (`enum` + `switch`).
   - Fixed-size, statically allocated object tables (`players[2]`, `enemies[8]`, ...). No ECS, no heap objects.
-  - Fixed-point math only (e.g. 8.8 in `int16_t`). No `float`/`double`, no `malloc`/`free` in game code.
+  - Fixed-point math only: 8.8 in `int16_t`, from the kit's `sdevkit/optional/fixed8_8.h`. No `float`/`double`, no `malloc`/`free` in game code.
   - All timers count frames. Levels and tables are `const` data ("ROM").
   - 16-bit LFSR random numbers; same seed + same input = same game (replays, regression tests).
 
@@ -58,7 +58,6 @@ BlubberBlasen/
 │   │   ├── cpu.c            #   CPU partner (navigation, look-ahead dodging)
 │   │   ├── debug.c          #   developer switches (BB_DEBUG builds only)
 │   │   ├── hiscore.c text.c
-│   │   ├── fixed.h          #   8.8 fixed-point helpers
 │   │   └── level_data.h     #   level format shared with tools/map2c
 │   ├── platform/            # platform_raylib.c: window, input, rendering, audio, 60 Hz tick
 │   │                        #   debug_ui.cpp: Dear ImGui debug view (desktop debug builds, the only C++)
@@ -79,8 +78,8 @@ Level data is generated at build time: CMake builds `map2c`, runs it over `asset
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| C compiler | C99 capable | MSVC (Visual Studio 2022), MinGW-w64/GCC, or Clang |
-| CMake | 3.20+ | |
+| C compiler | C23 capable | MSVC (Visual Studio 2026, `/std:clatest`), GCC 14, or Clang 18 |
+| CMake | 3.21+ | |
 | Git | any recent | |
 | Ninja | optional | Faster builds |
 | superdevkit | 0.10 or newer | a superdevkit home, see below |
@@ -301,7 +300,7 @@ All developer options and debug switches exist only in builds with the CMake opt
 | Palettes | The 256 colours of CGRAM; hover shows the 15-bit value |
 | OAM | The sprites as the SNES holds them: position, tile, palette, priority, flips, size |
 
-Everything a panel changes in the game is recorded like the debug keys (*Recordings*); "go to round" is written as a `round` line. The view uses Dear ImGui and rlImGui, fetched by CMake. It is C++ and is built only for desktop builds with `BB_DEBUG_SWITCHES`; the game code stays C99 (ADR-0005).
+Everything a panel changes in the game is recorded like the debug keys (*Recordings*); "go to round" is written as a `round` line. The view uses Dear ImGui and rlImGui, fetched by CMake. It is C++ and is built only for desktop builds with `BB_DEBUG_SWITCHES`; the game code stays C (ADR-0005).
 
 ### Recordings
 
@@ -404,6 +403,7 @@ These rules keep the code portable to the 65816. There is no CI yet, so nothing 
 5. All game state is static; keep an eye on the RAM budget.
 6. Timers count frames, never wall-clock time.
 7. Declare a local variable where it is first used, with its first value if it has one, and a loop counter in its `for` (`for (uint8_t i = 0; ...)`). A variable stays above where all its uses need it: a value used after a loop or set in several branches, and one whose address is taken across blocks. It costs nothing with dampf (the kit's `lib/C_STYLE.md`, `same-declaration-place`; the move of all of `src/game` to this rule built the same ROM, byte for byte).
+8. C23 where the kit's `lib/C_STYLE.md` (section 2a) asks for it, but only in the forms MSVC takes too: `static_assert`, `f()`, `[[nodiscard]]`, `[[maybe_unused]]`, `[[fallthrough]]`. Not yet `bool`, `nullptr`, `constexpr` or `enum E : uint8_t` ([ADR-0011](docs/adr/0011-c23-the-portable-subset.md)).
 
 Quick local check:
 
@@ -424,6 +424,7 @@ grep -rnE 'raylib\.h|\bfloat\b|\bdouble\b|\b(malloc|calloc|realloc|free)\s*\(' s
 - [ADR-0008](docs/adr/0008-sound-effects-through-superdevkit.md): sound effects through superdevkit, the same on every platform
 - [ADR-0009](docs/adr/0009-save-ram-music-and-rom-build-from-superdevkit.md): save RAM, music and the ROM build from superdevkit
 - [ADR-0010](docs/adr/0010-the-desktop-from-superdevkit-beside-the-games-own.md): the desktop from superdevkit, beside the game's own frontend
+- [ADR-0011](docs/adr/0011-c23-the-portable-subset.md): C23, but only the forms every compiler of the game takes
 - [SNES spike report](docs/snes-spike-report.md): how fast the ROM is, where the time goes, ROM and RAM use, and what has to change (2026-11-20)
 - [Game Design Guide](docs/Blubber%20Blasen%20–%20Game%20Design%20Guide.md): the game we are building, and where it differs from the original
 - [Story](docs/story.md): the Blubber Factory, heroes, floors, secret rooms, boss and endings

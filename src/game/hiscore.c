@@ -19,7 +19,7 @@
 
 Options g_opt;
 
-typedef char sram_is_big_enough[SDEVKIT_SRAM_SIZE >= SRAM_SIZE ? 1 : -1];
+static_assert(SDEVKIT_SRAM_SIZE >= SRAM_SIZE, "the save RAM holds the high scores and options");
 #define sram (sdevkit_sram())
 
 static const uint8_t magic[4] = { 'B', 'B', 'H', '1' };
@@ -29,7 +29,7 @@ static uint8_t *entry(uint8_t rank)
     return &sram[TABLE_OFS + (rank << 3) + (rank << 2)];   /* rank * ENTRY_SIZE */
 }
 
-void hiscore_init(void)
+void hiscore_init()
 {
     static const char names[HISCORE_COUNT][3] = {
         { 'B', 'L', 'U' }, { 'B', 'B', 'E' }, { 'R', 'B', 'L' }, { 'A', 'S', 'E' }, { 'N', '!', '!' }
@@ -64,7 +64,7 @@ void hiscore_init(void)
 
 static const uint8_t opt_magic[4] = { 'O', 'P', 'T', '1' };
 
-void options_load(void)
+void options_load()
 {
     for (uint8_t i = 0; i < 4; i++) {
         if (sram[OPTIONS_OFS + i] != opt_magic[i]) {
@@ -77,7 +77,7 @@ void options_load(void)
     g_opt.p2_cpu = (uint8_t)(sram[OPTIONS_OFS + 6] != 0);
 }
 
-void options_save(void)
+void options_save()
 {
     for (uint8_t i = 0; i < 4; i++) {
         sram[OPTIONS_OFS + i] = opt_magic[i];
@@ -87,7 +87,7 @@ void options_save(void)
     sram[OPTIONS_OFS + 6] = g_opt.p2_cpu;
 }
 
-const uint8_t *hiscore_best(void)
+const uint8_t *hiscore_best()
 {
     return entry(0) + 4;
 }

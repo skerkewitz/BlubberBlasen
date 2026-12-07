@@ -70,7 +70,7 @@ typedef struct {
 void     replay_apply_setup(const ReplaySetup *s);
 
 /* Checksum of what the game shows now (FNV-1a over its output). */
-uint32_t replay_hash(void);
+uint32_t replay_hash();
 
 /* --- Writing ------------------------------------------------------------- */
 typedef struct {
@@ -88,7 +88,7 @@ void replay_write_end(ReplayWriter *w, uint32_t ticks);
 
 /* --- Reading and playing ------------------------------------------------- */
 /* Returns 0 on success; otherwise writes a message into err. */
-int  replay_load(const char *path, Replay *r, char *err, size_t err_size);
+[[nodiscard]] int replay_load(const char *path, Replay *r, char *err, size_t err_size);
 void replay_free(Replay *r);
 
 typedef struct {

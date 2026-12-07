@@ -136,7 +136,7 @@ static const char entry_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ.!- ";
 #define ENTRY_CHAR_COUNT ((uint8_t)(sizeof entry_chars - 1))
 
 /* --- Helpers ----------------------------------------------------------------- */
-uint16_t rng_next(void)
+uint16_t rng_next()
 {
     /* 16-bit Galois LFSR, taps 0xB400 */
     uint16_t lsb = (uint16_t)(rng & 1u);
@@ -169,12 +169,12 @@ void sfx(uint8_t id)
     g_sfx |= sfx_bit[id & 31];
 }
 
-typedef char sfx_fit_the_mask[SFX_COUNT <= 32 ? 1 : -1];
+static_assert(SFX_COUNT <= 32, "the sound effects fit the mask");
 
 /* Title music around the title screen, game music in the rounds, silence
  * for the game over jingle. Asked for every tick: the kit goes on playing a
  * track asked for again (and on the SNES the calls do nothing yet). */
-static void music_update(void)
+static void music_update()
 {
     switch (g_state) {
     case GS_TITLE:
@@ -194,7 +194,7 @@ static void music_update(void)
     }
 }
 
-static void sfx_flush(void)
+static void sfx_flush()
 {
     if (g_sfx == 0) {
         return;   /* most ticks */
@@ -221,7 +221,7 @@ static void set_state(GameState s)
     state_timer = 0;
 }
 
-static void clear_objects(void)
+static void clear_objects()
 {
     enemies_clear();
     bubbles_clear();
@@ -233,7 +233,7 @@ static void clear_objects(void)
     }
 }
 
-static uint8_t any_alive(void)
+static uint8_t any_alive()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (g_players[i].state == PS_ALIVE) {
@@ -247,14 +247,14 @@ static uint8_t any_alive(void)
  * Row 0: 1UP, HIGH SCORE, 2UP. Row 1: the three scores. The round number
  * sits on the left wall, the BLASEN letters on the side walls and the spare
  * lives (sprites) in the bottom corners. */
-static void draw_hud_labels(void)
+static void draw_hud_labels()
 {
     text_put(2, 0, "1UP", PAL_GREEN);
     text_put(11, 0, "HIGH SCORE", PAL_RED);
     text_put(25, 0, g_players[1].cpu ? "CPU" : "2UP", PAL_CYAN);
 }
 
-static const uint8_t *best_score(void)
+static const uint8_t *best_score()
 {
     const uint8_t *best = hiscore_best();
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
@@ -293,7 +293,7 @@ static uint8_t  hud_valid;
 #define HUD_ALL     0x3Fu
 
 /* Which parts have to be drawn again. */
-static uint8_t hud_dirty(void)
+static uint8_t hud_dirty()
 {
     uint8_t dirty = 0;
     if (!hud_valid || hud_bg1_seen != g_bg1_changes) {
@@ -325,7 +325,7 @@ static uint8_t hud_dirty(void)
     return dirty;
 }
 
-static void draw_hud_values(void)
+static void draw_hud_values()
 {
     static const uint8_t score_col[NUM_PLAYERS] = { 0, 24 };
 
@@ -371,7 +371,7 @@ static void draw_hud_values(void)
 }
 
 /* --- Title ---------------------------------------------------------------------- */
-static void enter_title(void)
+static void enter_title()
 {
     clear_objects();
     bg_clear(0);
@@ -407,7 +407,7 @@ static void enter_hiscores(uint8_t highlight)
 
 /* --- Secret room ------------------------------------------------------------------ */
 /* Gems on every few standing spots of the room, and the clue on the wall. */
-static void start_secret_room(void)
+static void start_secret_room()
 {
     uint8_t n = 0;
 
@@ -429,7 +429,7 @@ static void start_secret_room(void)
     set_state(GS_PLAY);
 }
 
-static uint8_t gems_left(void)
+static uint8_t gems_left()
 {
     uint8_t n = 0;
     for (uint8_t i = 0; i < MAX_ITEMS; i++) {
@@ -476,7 +476,7 @@ void round_skip(uint8_t rounds, uint8_t why, uint8_t player)
 /* The room stands still for SKIP_FRAMES under a message that says why the
  * round ended. Names from the story: Blubber is player 1, Blasi player 2
  * (and the CPU partner). */
-static void begin_round_skip(void)
+static void begin_round_skip()
 {
     static const char *const life_line[NUM_PLAYERS] = {
         "BLUBBER GETS AN EXTRA LIFE", "BLASI GETS AN EXTRA LIFE"
@@ -500,11 +500,11 @@ static void begin_round_skip(void)
 }
 
 /* --- Rounds --------------------------------------------------------------------- */
-static void begin_transition(void);
-static void enter_ending(void);
+static void begin_transition();
+static void enter_ending();
 /* The round's room is in place (page shown): enemies drop in, players
  * drift to their corners, "ROUND n / READY!". */
-static void round_intro(void)
+static void round_intro()
 {
     bubbles_clear();
     items_clear();
@@ -566,7 +566,7 @@ static void round_intro(void)
 }
 
 /* First round of a game: no scrolling. */
-static void start_round(void)
+static void start_round()
 {
     page = 0;
     g_scroll_y = 0;
@@ -577,7 +577,7 @@ static void start_round(void)
 
 /* Later rounds: draw the next room into the other page and scroll it in.
  * Everything in the old room disappears; the players drift along. */
-static void begin_transition(void)
+static void begin_transition()
 {
     level_begin(g_level, (uint8_t)(page ^ 1));   /* drawn during the scroll (update_transition) */
     bubbles_clear();
@@ -594,7 +594,7 @@ static void begin_transition(void)
     set_state(GS_TRANSITION);
 }
 
-static void update_transition(void)
+static void update_transition()
 {
     uint16_t target = (uint16_t)((page ^ 1) ? PAGE_PX : 0);
 
@@ -699,7 +699,7 @@ static void check_door(const uint16_t pressed[NUM_PLAYERS])
     }
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         const Player *p = &g_players[i];
-        if (p->state == PS_ALIVE && (pressed[i] & PAD_UP) &&
+        if (p->state == PS_ALIVE && (pressed[i] & SDEVKIT_KEY_UP) &&
             overlap(p->x, p->y, TO_POS(DOOR_X), TO_POS(PLAYER_SPAWN_Y), 10, 12)) {
             door_open = 0;
             sfx(SFX_EXTRA);
@@ -749,7 +749,7 @@ void player_killed(Player *p)
 static void update_continue(const uint16_t pressed[NUM_PLAYERS])
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
-        if (pressed[i] & PAD_START) {
+        if (pressed[i] & SDEVKIT_KEY_START) {
             join_by_start(&g_players[i]);
             text_clear_row(12);
             text_clear_row(14);
@@ -790,7 +790,7 @@ static void check_extra_lives(Player *p)
 static uint8_t handle_start(const uint16_t pressed[NUM_PLAYERS])
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
-        if (!(pressed[i] & PAD_START)) {
+        if (!(pressed[i] & SDEVKIT_KEY_START)) {
             continue;
         }
         if (g_players[i].state == PS_OFF) {
@@ -929,7 +929,7 @@ static uint8_t entry_char_index(char c)
     return 0;
 }
 
-static void draw_name_entry(void)
+static void draw_name_entry()
 {
     for (uint8_t i = 0; i < 3; i++) {
         char s[2];
@@ -991,19 +991,20 @@ static void update_name_entry(uint16_t pressed)
 {
     uint8_t ci = entry_char_index(entry_name[entry_pos]);
 
-    if (pressed & PAD_UP) {
+    if (pressed & SDEVKIT_KEY_UP) {
         ci = (uint8_t)(ci + 1 >= ENTRY_CHAR_COUNT ? 0 : ci + 1);
         sfx(SFX_MENU);
-    } else if (pressed & PAD_DOWN) {
+    } else if (pressed & SDEVKIT_KEY_DOWN) {
         ci = (uint8_t)(ci == 0 ? ENTRY_CHAR_COUNT - 1 : ci - 1);
         sfx(SFX_MENU);
     }
     entry_name[entry_pos] = entry_chars[ci];
 
-    if ((pressed & PAD_LEFT) && entry_pos > 0) {
+    if ((pressed & SDEVKIT_KEY_LEFT) && entry_pos > 0) {
         entry_pos--;
         sfx(SFX_MENU);
-    } else if ((pressed & (PAD_B | PAD_Y | PAD_START)) || state_timer >= ENTRY_TIMEOUT) {
+    } else if ((pressed & (SDEVKIT_KEY_B | SDEVKIT_KEY_Y | SDEVKIT_KEY_START)) ||
+               state_timer >= ENTRY_TIMEOUT) {
         sfx(SFX_MENU);
         if (entry_pos < 2 && state_timer < ENTRY_TIMEOUT) {
             entry_pos++;
@@ -1023,12 +1024,12 @@ static void update_name_entry(uint16_t pressed)
 static const uint8_t bubble_phase[6] = { 0, 1, 2, 0, 1, 2 };
 
 /* --- Ending ---------------------------------------------------------------------------- */
-static uint8_t ending_pages(void)
+static uint8_t ending_pages()
 {
     return (uint8_t)(ending_happy ? 3 : 2);
 }
 
-static void show_ending_page(void)
+static void show_ending_page()
 {
     const char *const *lines = ending_page < ending_pages()
         ? (ending_happy ? ending_happy_text[ending_page] : ending_sad_text[ending_page])
@@ -1041,7 +1042,7 @@ static void show_ending_page(void)
     state_timer = 0;
 }
 
-static void enter_ending(void)
+static void enter_ending()
 {
     ending_happy = (uint8_t)(players_in_game() == NUM_PLAYERS);
     enemies_clear();
@@ -1067,7 +1068,8 @@ static void next_name_entry(uint8_t from, uint8_t highlight);
 
 static void update_ending(uint16_t any_pressed)
 {
-    if ((any_pressed & (PAD_B | PAD_Y | PAD_START)) || state_timer >= ENDING_PAGE_FRAMES) {
+    if ((any_pressed & (SDEVKIT_KEY_B | SDEVKIT_KEY_Y | SDEVKIT_KEY_START)) ||
+        state_timer >= ENDING_PAGE_FRAMES) {
         if (++ending_page > ending_pages()) {
             next_name_entry(0, HISCORE_COUNT);
             return;
@@ -1078,7 +1080,7 @@ static void update_ending(uint16_t any_pressed)
 }
 
 /* Happy: the workers dance under rising bubbles. Sad: they sleep, grey. */
-static void draw_ending(void)
+static void draw_ending()
 {
     static const uint8_t workers[7] = {
         SPR_E_WALK0, SPR_THROWER0, SPR_BOUNCER0, SPR_FLUTTER0, SPR_HOPPER0, SPR_SPITTER0, SPR_DROPPER0
@@ -1109,7 +1111,7 @@ static void draw_ending(void)
 /* --- Options ------------------------------------------------------------------------- */
 #define OPTION_ROWS 3
 
-static void draw_options(void)
+static void draw_options()
 {
     static const char *const labels[OPTION_ROWS] = { "CO-OP RESCUE", "PLAYER 2", "BACK" };
     const char *values[OPTION_ROWS];
@@ -1129,7 +1131,7 @@ static void draw_options(void)
     text_put(4, 25, "UP/DOWN, LEFT/RIGHT, START", PAL_GREY);
 }
 
-static void enter_options(void)
+static void enter_options()
 {
     clear_objects();
     bg_clear(0);
@@ -1143,17 +1145,17 @@ static void enter_options(void)
     set_state(GS_OPTIONS);
 }
 
-static void enter_title(void);
+static void enter_title();
 
 static void update_options(uint16_t pressed)
 {
-    if (pressed & PAD_UP) {
+    if (pressed & SDEVKIT_KEY_UP) {
         option_row = (uint8_t)(option_row == 0 ? OPTION_ROWS - 1 : option_row - 1);
         sfx(SFX_MENU);
-    } else if (pressed & PAD_DOWN) {
+    } else if (pressed & SDEVKIT_KEY_DOWN) {
         option_row = (uint8_t)(option_row + 1 >= OPTION_ROWS ? 0 : option_row + 1);
         sfx(SFX_MENU);
-    } else if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_B | PAD_Y)) {
+    } else if (pressed & (SDEVKIT_KEY_LEFT | SDEVKIT_KEY_RIGHT | SDEVKIT_KEY_B | SDEVKIT_KEY_Y)) {
         switch (option_row) {
         case 0: g_opt.rescue = (uint8_t)!g_opt.rescue; break;
         case 1: g_opt.p2_cpu = (uint8_t)!g_opt.p2_cpu; break;
@@ -1163,7 +1165,7 @@ static void update_options(uint16_t pressed)
             return;
         }
         sfx(SFX_MENU);
-    } else if (pressed & (PAD_START | PAD_SELECT)) {
+    } else if (pressed & (SDEVKIT_KEY_START | SDEVKIT_KEY_SELECT)) {
         options_save();
         enter_title();
         return;
@@ -1172,7 +1174,7 @@ static void update_options(uint16_t pressed)
 }
 
 /* --- Story --------------------------------------------------------------------------- */
-static void show_story_page(void)
+static void show_story_page()
 {
     bg_clear(1);
     for (uint8_t i = 0; i < 6; i++) {
@@ -1198,11 +1200,11 @@ static void enter_story(uint8_t starter)
 
 static void update_story(uint16_t any_pressed)
 {
-    if (any_pressed & PAD_START) {
+    if (any_pressed & SDEVKIT_KEY_START) {
         new_game(story_starter);
         return;
     }
-    if ((any_pressed & (PAD_B | PAD_Y)) || state_timer >= STORY_PAGE_FRAMES) {
+    if ((any_pressed & (SDEVKIT_KEY_B | SDEVKIT_KEY_Y)) || state_timer >= STORY_PAGE_FRAMES) {
         if (++story_page >= STORY_PAGES) {
             new_game(story_starter);
             return;
@@ -1213,7 +1215,7 @@ static void update_story(uint16_t any_pressed)
 }
 
 /* Sprites that go with the intro pages. */
-static void draw_story(void)
+static void draw_story()
 {
     uint8_t bob = (uint8_t)((g_frame >> 4) & 1);
     switch (story_page) {
@@ -1244,7 +1246,7 @@ static void draw_story(void)
 
 /* Spare lives as small heads on the bottom wall: player 1 from the left,
  * player 2 (tinted) from the right. One sprite holds two heads. */
-static void draw_lives(void)
+static void draw_lives()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         const Player *p = &g_players[i];
@@ -1294,7 +1296,7 @@ static void intro_box_window(ColorWindow *w)
 /* Windows start empty every frame; the vacuums or the round intro fill theirs
  * (their HDMA tables directly, and in development builds the lines of
  * g_windows too, internal.h). */
-static void build_windows(void)
+static void build_windows()
 {
     ColorWindow *w = g_windows;
     /* empty again: only the lines last frame filled, the others are empty
@@ -1325,7 +1327,7 @@ static void build_windows(void)
 }
 
 /* The frame's sprites, written by oam_add straight into the OAM shadow (video.c). */
-static void build_oam(void)
+static void build_oam()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         g_player_tint[i] = PAL_NONE;   /* player_draw sets it while a player flashes */
@@ -1405,7 +1407,7 @@ void game_tick(const uint16_t real_pad[NUM_PLAYERS])
         uint16_t real_pressed = (uint16_t)(real_pad[i] & (uint16_t)~prev_pad[i]);
         pad[i] = real_pad[i];
         if (g_players[i].cpu && g_players[i].state != PS_OFF) {
-            if (i == 1 && (real_pressed & PAD_START) && !(debug_cpu_mask & 2)) {
+            if (i == 1 && (real_pressed & SDEVKIT_KEY_START) && !(debug_cpu_mask & 2)) {
                 g_players[i].cpu = 0;          /* a human takes over player 2 */
                 played[i] = 1;
                 pad[i] = 0;
@@ -1435,10 +1437,10 @@ void game_tick(const uint16_t real_pad[NUM_PLAYERS])
         } else {
             text_clear_row(23);
         }
-        if (any_pressed & PAD_SELECT) {
+        if (any_pressed & SDEVKIT_KEY_SELECT) {
             enter_options();
-        } else if (any_pressed & PAD_START) {
-            uint8_t starter = (uint8_t)((pressed[0] & PAD_START) ? 0 : 1);
+        } else if (any_pressed & SDEVKIT_KEY_START) {
+            uint8_t starter = (uint8_t)((pressed[0] & SDEVKIT_KEY_START) ? 0 : 1);
             if (skip_story) {
                 new_game(starter);
             } else {
@@ -1462,8 +1464,8 @@ void game_tick(const uint16_t real_pad[NUM_PLAYERS])
         break;
 
     case GS_HISCORES:
-        if (any_pressed & PAD_START) {
-            new_game((uint8_t)((pressed[0] & PAD_START) ? 0 : 1));
+        if (any_pressed & SDEVKIT_KEY_START) {
+            new_game((uint8_t)((pressed[0] & SDEVKIT_KEY_START) ? 0 : 1));
         } else if (state_timer >= HISCORE_FRAMES) {
             enter_title();
         }
@@ -1500,7 +1502,7 @@ void game_tick(const uint16_t real_pad[NUM_PLAYERS])
         break;
 
     case GS_PAUSE:
-        if (any_pressed & PAD_START) {
+        if (any_pressed & SDEVKIT_KEY_START) {
             text_clear_row(13);
             g_state = GS_PLAY;
         }
@@ -1549,7 +1551,7 @@ void game_tick(const uint16_t real_pad[NUM_PLAYERS])
     video_frame();
 }
 
-void game_vblank(void)
+void game_vblank()
 {
     video_vblank();
 }
@@ -1580,7 +1582,7 @@ void game_debug_options(uint8_t rescue, uint8_t p2_cpu)
     g_opt.p2_cpu = p2_cpu;
 }
 
-void game_debug_open_options(void)
+void game_debug_open_options()
 {
     enter_options();
 }
@@ -1590,7 +1592,7 @@ void game_debug_skip_story(uint8_t skip)
     skip_story = skip;
 }
 
-void game_debug_clear_round(void)
+void game_debug_clear_round()
 {
     enemies_clear();
     bubbles_clear();
@@ -1609,14 +1611,14 @@ uint8_t game_debug_goto_round(uint8_t round)
 #endif /* BB_DEBUG */
 
 #ifdef BB_DEBUG
-const Sprite *game_oam(void)
+const Sprite *game_oam()
 {
     return video_sprite_list();
 }
 #endif
 
 #ifdef BB_DEBUG
-const ColorWindow *game_windows(void)
+const ColorWindow *game_windows()
 {
     return g_windows;
 }
@@ -1627,18 +1629,18 @@ const uint16_t *game_bg(uint8_t layer)
     return layer == 1 ? g_bg1 : g_bg0;
 }
 
-uint16_t game_bg_scroll_y(void)
+uint16_t game_bg_scroll_y()
 {
     return g_scroll_y;
 }
 
-uint8_t game_bg_window_top(void)
+uint8_t game_bg_window_top()
 {
     return g_window_top;
 }
 
 #ifdef BB_DEBUG
-uint32_t game_sfx(void)
+uint32_t game_sfx()
 {
     return g_sfx;
 }

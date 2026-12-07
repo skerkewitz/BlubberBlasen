@@ -16,7 +16,7 @@ uint8_t g_dbg[DBG_COUNT];
 uint16_t g_dbg_deaths[DEBUG_DEATH_CAUSES];
 uint8_t  g_dbg_touch;
 
-const uint16_t *game_debug_death_causes(void)
+const uint16_t *game_debug_death_causes()
 {
     return g_dbg_deaths;
 }
@@ -33,7 +33,7 @@ uint8_t game_debug_get(uint8_t sw)
     return sw < DBG_COUNT ? g_dbg[sw] : 0;
 }
 
-uint8_t game_debug_room_shown(void)
+uint8_t game_debug_room_shown()
 {
     return (uint8_t)(g_state == GS_ROUND_INTRO || g_state == GS_PLAY || g_state == GS_PAUSE || g_state == GS_ROUND_SKIP ||
                      g_state == GS_CONTINUE || g_state == GS_GAME_OVER);
@@ -292,7 +292,7 @@ void debug_register(uint8_t rounds)
     sdevkit_dbg_action("clear round", &view_clear_now);
 }
 
-void debug_actions(void)
+void debug_actions()
 {
     if (view_spawn_now) {
         view_spawn_now = 0;
@@ -311,7 +311,7 @@ void debug_actions(void)
 /* The view's colours (kind 0..7): red, green, blue, yellow, magenta, cyan, orange, white. */
 static const uint8_t box_kind[5] = { 1, 0, 2, 3, 4 };   /* player green, enemy red, bubble blue, item yellow, boss magenta */
 
-void debug_boxes(void)
+void debug_boxes()
 {
     DebugBox boxes[64];
     uint8_t n;

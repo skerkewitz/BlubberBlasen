@@ -15,6 +15,8 @@
 
 #include <stdint.h>
 
+#include "sdevkit/loop.h"   /* SDEVKIT_KEY_*: the joypad buttons */
+
 /* Development builds (BB_DEBUG: the debug switches, the debug view's registrations, the views the
  * tests and recordings read) are every build whose compiler is not dampf, unless the build says
  * BB_NO_DEBUG: CMake does for the public builds (BB_DEBUG_SWITCHES off) and for the console's
@@ -33,20 +35,7 @@
 #define SCREEN_W 256
 #define SCREEN_H 224
 
-/* --- Joypad: SNES bit layout (JOY1L/JOY1H as a 16-bit word) --------------- */
-#define PAD_B      0x8000u
-#define PAD_Y      0x4000u
-#define PAD_SELECT 0x2000u
-#define PAD_START  0x1000u
-#define PAD_UP     0x0800u
-#define PAD_DOWN   0x0400u
-#define PAD_LEFT   0x0200u
-#define PAD_RIGHT  0x0100u
-#define PAD_A      0x0080u
-#define PAD_X      0x0040u
-#define PAD_L      0x0020u
-#define PAD_R      0x0010u
-
+/* --- Joypad: the buttons are the kit's SDEVKIT_KEY_* (sdevkit/loop.h) --------- */
 #define NUM_PLAYERS 2
 
 /* --- Logical palettes ----------------------------------------------------------
@@ -155,22 +144,22 @@ void            game_tick(const uint16_t pad[NUM_PLAYERS]);  /* exactly once per
 /* In the vertical blank after each tick (after sdevkit__vblank on the PC, from
  * the kit's main loop on the SNES, which waits for it): the uploads the tick
  * prepared. */
-void            game_vblank(void);
+void            game_vblank();
 const uint16_t *game_bg(uint8_t layer);   /* layer 0: BG_W * BG0_ROWS, layer 1: BG_W * BG_H entries */
-uint16_t        game_bg_scroll_y(void);   /* layer 0 vertical scroll in pixels, 0..BG0_ROWS*8-1 */
-uint8_t         game_bg_window_top(void); /* layer 0 is only shown from this screen y down */
+uint16_t        game_bg_scroll_y();   /* layer 0 vertical scroll in pixels, 0..BG0_ROWS*8-1 */
+uint8_t         game_bg_window_top(); /* layer 0 is only shown from this screen y down */
 /* --- Debug switches (development builds only, BB_DEBUG) ------------------- */
 /* The frame's sprites as the game drew them, MAX_SPRITES entries (unused ones
  * at SPRITE_HIDDEN_Y). Development builds only: on the console oam_add writes
  * the SNES's sprite table directly (video.c), this list is for the recordings'
  * checksums and the tests. */
 #ifdef BB_DEBUG
-const Sprite   *game_oam(void);
+const Sprite   *game_oam();
 /* The sound effects the last tick asked for: bit SFX_<ID> (sfx.h) of each. For the tests. */
-uint32_t        game_sfx(void);
+uint32_t        game_sfx();
 /* The colour windows, NUM_WINDOWS entries: their lines are kept in these builds only (on the
  * console the HDMA tables are written directly, video.c). */
-const ColorWindow *game_windows(void);
+const ColorWindow *game_windows();
 #endif
 
 #ifdef BB_DEBUG
@@ -196,24 +185,24 @@ void            game_debug_set(uint8_t sw, uint8_t on);
 uint8_t         game_debug_get(uint8_t sw);
 uint8_t         game_debug_boxes(DebugBox *out, uint8_t max);     /* returns the count */
 uint8_t         game_debug_cell(uint8_t tx, uint8_t ty);          /* CELL_* byte of the room, 0 outside */
-uint8_t         game_debug_room_shown(void);                      /* 1 while a room is on screen, not scrolling */
+uint8_t         game_debug_room_shown();                      /* 1 while a room is on screen, not scrolling */
 void            game_debug_spawn(uint8_t what);                   /* 0..DEBUG_SPAWN_COUNT-1, next to player 1 */
 const char     *game_debug_spawn_name(uint8_t what);
 void            game_debug_start_round(uint8_t round); /* new games start here (1-based) */
-void            game_debug_clear_round(void);          /* remove all enemies now */
+void            game_debug_clear_round();          /* remove all enemies now */
 void            game_debug_skip_story(uint8_t skip);   /* no intro after the title */
 void            game_debug_show_ending(uint8_t happy); /* jump to an ending */
 void            game_debug_cpu(uint8_t mask);          /* bit i: CPU plays player i+1 (room tests) */
 void            game_debug_options(uint8_t rescue, uint8_t p2_cpu);  /* not saved */
-void            game_debug_open_options(void);         /* show the options screen */
+void            game_debug_open_options();         /* show the options screen */
 /* The CPU partner's last danger check: predicted danger positions (boxes)
  * and the name of the action it chose. Returns the number of boxes. */
 uint8_t         game_debug_cpu_view(DebugBox *out, uint8_t max, const char **action);
 /* Why players lost lives: 0..7 enemy body by type, 8 shot, 9 chaser, 10 boss, 11 rescue bubble ran out. */
 #define DEBUG_DEATH_CAUSES 12
-const uint16_t *game_debug_death_causes(void);
+const uint16_t *game_debug_death_causes();
 /* The goal the CPU partner chose last (priority list in cpu.c), as a name. */
-const char     *game_debug_cpu_goal(void);
+const char     *game_debug_cpu_goal();
 /* Ends the room now and scrolls to that round (1-based), keeping scores and
  * lives. Only while a round is being played; returns 1 if it did. */
 uint8_t         game_debug_goto_round(uint8_t round);

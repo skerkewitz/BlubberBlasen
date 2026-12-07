@@ -7,15 +7,15 @@
 
 #include "game/internal.h"
 
-#define THROWN_SPEED_X  FX(1, 128)  /* 1.5 px/frame + random up to 0.5 */
-#define THROWN_SPEED_Y  FX(3, 0)    /* upward start speed + random up to 0.5 */
-#define THROWN_GRAVITY  FX(0, 24)
-#define THROWN_MAX_FALL FX(2, 0)
+#define THROWN_SPEED_X  SDEVKIT_FX8_8(1, 128)  /* 1.5 px/frame + random up to 0.5 */
+#define THROWN_SPEED_Y  SDEVKIT_FX8_8(3, 0)    /* upward start speed + random up to 0.5 */
+#define THROWN_GRAVITY  SDEVKIT_FX8_8(0, 24)
+#define THROWN_MAX_FALL SDEVKIT_FX8_8(2, 0)
 #define THROWN_MIN      40          /* frames in the air before it may land */
 #define FOOD_FRAMES     600
 #define BURST_FRAMES    16
 #define POPUP_FRAMES    60
-#define POPUP_SPEED     FX(0, 100)
+#define POPUP_SPEED     SDEVKIT_FX8_8(0, 100)
 #define THROWN_TOP      (FIELD_Y + 8)
 
 /* Food values 1000 << tier as (ten-thousands, thousands) digits. */
@@ -31,7 +31,7 @@ static const uint8_t bonus_value[BONUS_TYPES][2] = { { 2, 5 }, { 2, 7 }, { 3, 1 
 static const uint8_t bonus_popup[BONUS_TYPES] = { POPUP_500, POPUP_700, POPUP_FOOD0, POPUP_FOOD0 + 1 };
 static uint8_t bonus_placed;
 
-void items_clear(void)
+void items_clear()
 {
     for (uint8_t i = 0; i < MAX_ITEMS; i++) {
         g_items[i].kind = IT_OFF;
@@ -39,7 +39,7 @@ void items_clear(void)
     bonus_placed = 0;
 }
 
-static Item *alloc_item(uint8_t kind, uint16_t x, uint16_t y, uint8_t tier)
+[[nodiscard]] static Item *alloc_item(uint8_t kind, uint16_t x, uint16_t y, uint8_t tier)
 {
     for (uint8_t i = 0; i < MAX_ITEMS; i++) {
         Item *it = &g_items[i];
@@ -72,15 +72,15 @@ void item_spawn_thrown(uint16_t x, uint16_t y, int8_t dir, uint8_t tier)
         g_count.defeated++;
     }
     if (it) {
-        fx8_8 speed = (fx8_8)(THROWN_SPEED_X + (fx8_8)(rng_next() & 127));
-        it->vx = (fx8_8)(dir < 0 ? -speed : speed);
-        it->vy = (fx8_8)-(THROWN_SPEED_Y + (fx8_8)(rng_next() & 127));
+        sdevkit_fx8_8 speed = (sdevkit_fx8_8)(THROWN_SPEED_X + (sdevkit_fx8_8)(rng_next() & 127));
+        it->vx = (sdevkit_fx8_8)(dir < 0 ? -speed : speed);
+        it->vy = (sdevkit_fx8_8)-(THROWN_SPEED_Y + (sdevkit_fx8_8)(rng_next() & 127));
         it->timer = THROWN_MIN;
     }
 }
 
 /* The boss's soot balls fly in any direction and pass through platforms. */
-void item_spawn_soot(uint16_t x, uint16_t y, fx8_8 vx, fx8_8 vy)
+void item_spawn_soot(uint16_t x, uint16_t y, sdevkit_fx8_8 vx, sdevkit_fx8_8 vy)
 {
     Item *it = alloc_item(IT_ROCK, x, y, SHOT_SOOT);
     if (it) {
@@ -94,8 +94,8 @@ void item_spawn_shot(uint8_t shot, uint16_t x, uint16_t y, int8_t dir)
 {
     Item *it = alloc_item(IT_ROCK, x, y, shot);
     if (it) {
-        fx8_8 speed = shot == SHOT_SPIT ? SPIT_SPEED : ROCK_SPEED;
-        it->vx = shot == SHOT_DOWN ? 0 : (fx8_8)(dir < 0 ? -speed : speed);
+        sdevkit_fx8_8 speed = shot == SHOT_SPIT ? SPIT_SPEED : ROCK_SPEED;
+        it->vx = shot == SHOT_DOWN ? 0 : (sdevkit_fx8_8)(dir < 0 ? -speed : speed);
         it->vy = shot == SHOT_DOWN ? DOWN_SHOT_SPEED : 0;
     }
 }
@@ -163,7 +163,7 @@ static void collect_powerup(Item *it, Player *p)
 }
 
 /* One bonus food per round, on the last enemy's spawn point (a platform). */
-void bonus_round_tick(void)
+void bonus_round_tick()
 {
     const LevelDef *def = &level_defs[g_level];
 
@@ -182,7 +182,7 @@ void bonus_round_tick(void)
     }
 }
 
-void items_clear_rocks(void)
+void items_clear_rocks()
 {
     for (uint8_t i = 0; i < MAX_ITEMS; i++) {
         if (g_items[i].kind == IT_ROCK) {
@@ -226,12 +226,12 @@ static void update_thrown(Item *it)
     it->x = (uint16_t)(it->x + (uint16_t)it->vx);
     uint8_t cx = (uint8_t)(PX(it->x) + 8);
     if (cx < BODY_MIN_CX || cx > BODY_MAX_CX || PX(it->x) >= 0xF0u) {
-        it->vx = (fx8_8)-it->vx;
+        it->vx = (sdevkit_fx8_8)-it->vx;
         it->x = TO_POS(it->vx > 0 ? BODY_MIN_CX - 8 : BODY_MAX_CX - 8);
     }
 
     /* Vertical: an arc; bounce off the ceiling, land after a minimum time. */
-    it->vy = (fx8_8)(it->vy + THROWN_GRAVITY);
+    it->vy = (sdevkit_fx8_8)(it->vy + THROWN_GRAVITY);
     if (it->vy > THROWN_MAX_FALL) {
         it->vy = THROWN_MAX_FALL;
     }
@@ -269,7 +269,7 @@ static void collect_food(Item *it, Player *p)
     it->timer = POPUP_FRAMES;
 }
 
-void items_update(void)
+void items_update()
 {
     for (uint8_t i = 0; i < MAX_ITEMS; i++) {
         Item *it = &g_items[i];
@@ -344,7 +344,7 @@ void items_update(void)
     }
 }
 
-void items_draw(void)
+void items_draw()
 {
     for (uint8_t i = 0; i < MAX_ITEMS; i++) {
         const Item *it = &g_items[i];

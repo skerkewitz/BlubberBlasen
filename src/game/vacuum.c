@@ -27,7 +27,7 @@
 #define VACUUM_SHRINK 12    /* last frames: shrink to a point and fade */
 #define VACUUM_WOBBLE 4     /* px the ellipse leans each way */
 #define VACUUM_MAX    (VACUUM_RADIUS + VACUUM_WOBBLE)
-typedef char vacuum_fits_one_run[2 * VACUUM_MAX + 1 <= WINDOW_MAX_LINES ? 1 : -1];
+static_assert(2 * VACUUM_MAX + 1 <= WINDOW_MAX_LINES, "the vacuum fits one run of the window");
 
 typedef struct {
     uint8_t  timer;                   /* frames left, 0 = off */
@@ -70,8 +70,9 @@ static const uint8_t ring_of[6][6] = {
 };
 
 /* Faster the closer to the centre: 3 px/frame there, 1 at the edge. */
-static const fx8_8 ring_speed[6] = {
-    FX(3, 0), FX(2, 128), FX(2, 0), FX(1, 128), FX(1, 64), FX(1, 0)
+static const sdevkit_fx8_8 ring_speed[6] = {
+    SDEVKIT_FX8_8(3, 0), SDEVKIT_FX8_8(2, 128), SDEVKIT_FX8_8(2, 0),
+    SDEVKIT_FX8_8(1, 128), SDEVKIT_FX8_8(1, 64), SDEVKIT_FX8_8(1, 0)
 };
 
 /* This frame's size (0..256) and the span table of its ellipse.
@@ -139,7 +140,7 @@ static void shape(Vacuum *v)
     }
 }
 
-void vacuums_clear(void)
+void vacuums_clear()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         vacuums[i].timer = 0;
@@ -160,7 +161,7 @@ uint8_t vacuum_active(uint8_t player)
     return (uint8_t)(vacuums[player].timer != 0);
 }
 
-void vacuums_tick(void)
+void vacuums_tick()
 {
     for (uint8_t i = 0; i < NUM_PLAYERS; i++) {
         if (vacuums[i].timer && --vacuums[i].timer) {
@@ -175,7 +176,7 @@ static int16_t iabs(int16_t v)
 }
 
 /* One step of `speed` along *pos towards target, never past it. */
-static uint16_t step_to(uint16_t pos, uint16_t target, fx8_8 speed)
+static uint16_t step_to(uint16_t pos, uint16_t target, sdevkit_fx8_8 speed)
 {
     int16_t d = (int16_t)(target - pos);   /* within the circle, so it fits */
     if (iabs(d) <= speed) {
@@ -215,7 +216,7 @@ uint8_t vacuum_move(uint16_t *x, uint16_t *y)
         return 0;                        /* the room's air as usual */
     }
 
-    fx8_8 speed = ring_speed[best_ring];
+    sdevkit_fx8_8 speed = ring_speed[best_ring];
     int16_t dx = (int16_t)(best->x - *x);
     int16_t dy = (int16_t)(best->y - *y);
     if (dx == 0 && dy == 0) {

@@ -25,11 +25,13 @@ static int failures;
 
 static uint32_t lcg = 12345;
 
-static uint16_t random_pad(void)
+static uint16_t random_pad()
 {
     static const uint16_t moves[] = {
-        0, PAD_LEFT, PAD_RIGHT, PAD_LEFT | PAD_B, PAD_RIGHT | PAD_B, PAD_Y, PAD_LEFT | PAD_Y,
-        PAD_RIGHT | PAD_Y, PAD_X, PAD_A, PAD_UP | PAD_Y, PAD_B
+        0, SDEVKIT_KEY_LEFT, SDEVKIT_KEY_RIGHT,
+        SDEVKIT_KEY_LEFT | SDEVKIT_KEY_B, SDEVKIT_KEY_RIGHT | SDEVKIT_KEY_B,
+        SDEVKIT_KEY_Y, SDEVKIT_KEY_LEFT | SDEVKIT_KEY_Y, SDEVKIT_KEY_RIGHT | SDEVKIT_KEY_Y,
+        SDEVKIT_KEY_X, SDEVKIT_KEY_A, SDEVKIT_KEY_UP | SDEVKIT_KEY_Y, SDEVKIT_KEY_B
     };
     lcg = lcg * 1103515245u + 12345u;
     return moves[(lcg >> 16) % (sizeof moves / sizeof moves[0])];
@@ -74,10 +76,11 @@ static uint32_t record_run(const char *path)
             went = 1;
         }
         if (t < 200) {
-            pad[0] = (uint16_t)((t % 40) < 2 ? PAD_START : 0);   /* through the title */
+            pad[0] = (uint16_t)((t % 40) < 2 ? SDEVKIT_KEY_START : 0);   /* through the title */
         } else if (t % 12 == 0) {
             pad[0] = random_pad();
-            pad[1] = (uint16_t)(t % 600 == 0 ? PAD_START : random_pad());   /* player 2 joins too */
+            /* player 2 joins too */
+            pad[1] = (uint16_t)(t % 600 == 0 ? SDEVKIT_KEY_START : random_pad());
         }
         game_tick(pad);
         replay_write_tick(&w, t, pad);
@@ -87,7 +90,7 @@ static uint32_t record_run(const char *path)
     return replay_hash();
 }
 
-static void test_round_trip(void)
+static void test_round_trip()
 {
     Replay r;
     char err[256];
@@ -120,7 +123,9 @@ static void test_round_trip(void)
     /* change one input in the middle: the replay must notice */
     for (i = 0; i < r.count; i++) {
         if (r.events[i].kind == RE_PAD && r.events[i].tick > 1000) {
-            r.events[i].a = (uint16_t)(r.events[i].a == (PAD_LEFT | PAD_B) ? PAD_RIGHT | PAD_B : PAD_LEFT | PAD_B);
+            r.events[i].a = (uint16_t)(r.events[i].a == (SDEVKIT_KEY_LEFT | SDEVKIT_KEY_B)
+                                           ? SDEVKIT_KEY_RIGHT | SDEVKIT_KEY_B
+                                           : SDEVKIT_KEY_LEFT | SDEVKIT_KEY_B);
             break;
         }
     }
@@ -147,7 +152,7 @@ static void write_file(const char *path, const char *text)
     }
 }
 
-static void test_bad_files(void)
+static void test_bad_files()
 {
     Replay r;
     char err[256];
@@ -168,7 +173,7 @@ static void test_bad_files(void)
 
 /* The options line: rescue and cpu2; older recordings have the removed
  * Arcade/Plus mode in front, which is read and ignored. */
-static void test_options_line(void)
+static void test_options_line()
 {
     Replay r;
     char err[256];

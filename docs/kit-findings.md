@@ -637,3 +637,93 @@ In the game itself: the ROM of the working tree on 2026-12-03 (`Danger` with `xy
 the same tree with `x[5], y[5]`, profiled with `dampf.emu.ExampleProfile` over the 7,200 ticks of
 `build/snes/check_cpu.txt` (`snescheck --ticks 7200 --cpu`): `predict_dangers` 10,558 against
 9,000.
+
+## 21. Optional fixed-point headers: 8.8, 4.12 and 12.4 (2026-12-05)
+
+**Done in 0.12.0** (`sdevkit/optional/fixed8_8.h`, `fixed4_12.h`, `fixed12_4.h`). The game's
+`fixed.h` is gone; it uses `sdevkit_fx8_8` and `SDEVKIT_FX8_8`, and the ROM matches the PC as
+before (2026-12-07).
+
+Every game on the SNES needs fixed point, because the console has no floating point, and today
+each one writes its own. Blubber Blasen has `src/game/fixed.h` (`fx8_8` in `int16_t`, with
+`FX(i, frac256)`, `FX_INT` and `FX_FROM_INT`), and unsigned 8.8 positions in `internal.h` (`PX`,
+`TO_POS`). The kit's own examples each carry their format too: ertuep moves in 12.4, mandelbrot
+computes in 4.12, and mode7 and modes keep sine tables in 8.8. A newcomer who reads them learns
+three formats but finds no header to include.
+
+The proposal is one optional header per format, in the spirit of the layers in `sdevkit/easy.h`:
+a game that includes it gets a tested type and its helpers, and a game that wants its own keeps
+writing it. Nothing in the core depends on them.
+
+| Header | Type | 1.0 is | Range (signed) | Used by |
+| --- | --- | ---: | --- | --- |
+| `sdevkit/fixed8_8.h` | `sdevkit_fx8_8` | 256 | -128 to 127.996 | Blubber Blasen, mode 7's matrix, sine tables |
+| `sdevkit/fixed4_12.h` | `sdevkit_fx4_12` | 4096 | -8 to 7.9998 | mandelbrot |
+| `sdevkit/fixed12_4.h` | `sdevkit_fx12_4` | 16 | -2048 to 2047.94 | ertuep |
+
+The files are named `fixed`, the common short term in C (and the name the game's header already
+has); the format in the name keeps it unambiguous. The types keep the short `fx` because they
+appear in every declaration, and take the kit's `sdevkit_` prefix like its other names.
+
+Each header would hold the same small set, so a game can move between formats by changing one
+include:
+
+- the signed type, and an unsigned one for screen positions (the game's 8.8 positions are
+  `uint16_t`, because the playfield runs to 255 pixels);
+- a constant from whole and fraction (`SDEVKIT_FX8_8(i, frac)`), folded at compile time;
+- the integer part and the conversion from an integer, written as a plain shift. For 8.8 that is
+  `>> 8`, which dampf's `ByteLoads` turns into a byte load (`docs/inside/optimizations.md`); the
+  header should keep that form so the guide's measurement still holds.
+
+Open for the kit to decide: whether a multiply (an `int32_t` product shifted back) belongs in the
+headers, given what `lib/C_STYLE.md` measures for multiplication, and whether ertuep, mandelbrot
+and mode7 should switch to the headers, which would give them a user and a test inside the kit.
+
+Once a release has them, Blubber Blasen would replace the body of its `fixed.h` with an include of
+`sdevkit/fixed8_8.h` and check the replays; the game's behaviour would not change.
+
+## 22. 0.12.0: seven register macros are functions now, and no longer constant expressions (2026-12-07)
+
+`SDEVKIT_MOSAIC`, `SDEVKIT_BGSC`, `SDEVKIT_BGNBA`, `SDEVKIT_OBSEL`, `SDEVKIT_BG_TIL_NUM`,
+`SDEVKIT_BG_TIL_PAL` and `SDEVKIT_WSEL` became `static inline` functions. dampf inlines them at
+every call, so the ROM costs the same, but a function call is no constant expression: the game's
+compile-time check `BG_ENTRY(0, 7) == SDEVKIT_BG_TIL_PAL(7)` stopped compiling, and so would any
+use in a `static const` table, a `case` label or an array size. The release notes say nothing
+changes for existing code. The game now checks the bits against the literal `7u << 10` and
+compares them with the function in a test. Either the release notes name the change, or the
+macros stay as macros beside the functions for constant use.
+
+Behaviour: unchanged.
+
+## 23. The C23 forms that `lib/C_STYLE.md` prefers do not compile with MSVC (2026-12-07)
+
+The guide's section 2a asks for `bool`, `nullptr`, `constexpr` and `enum E : uint8_t`. MSVC
+14.52 (Visual Studio 2026) with `/std:clatest` takes none of them, tested one form a file:
+
+| Form | MSVC 14.52 |
+| --- | --- |
+| `static_assert`, `[[nodiscard]]`, `[[maybe_unused]]`, `[[fallthrough]]`, `unreachable()`, `f()`, `typeof`, digit separators, binary literals, anonymous structs | yes |
+| `bool`, `true`, `false` | no: only through `<stdbool.h>`, and the kit's win64 build compiles with `/X`, where dampf's include folder has none |
+| `nullptr` | no |
+| `constexpr` | no: `dampf.h` maps it to `const`, which C takes as neither an array size nor a `case` label (`error C2057`) |
+| `enum E : uint8_t` | no |
+
+So a game that follows the guide no longer builds with `superdevkit build win64`. `examples/catchme`
+uses `bool` and `constexpr`; I did not build it for win64, but by the table it should fail
+there. `dampf.h` could give MSVC `bool`, `true`, `false` and `nullptr` (`_Bool`, 1, 0,
+`((void *)0)`); for `constexpr` and the fixed enum no shim exists, so the guide could say where
+they fail, or the win64 build could use clang-cl, which takes all of them. Blubber Blasen moved to
+C23 with only the forms of the first row (its ADR-0011) and takes the others when they work
+with MSVC.
+
+## 24. `compile_commands.json` still says `-std=c99` (2026-12-07)
+
+`superdevkit build snes` writes `build/compile_commands.json` for editors with `cc -std=c99`
+(`Build.java`, `compileCommands`). dampf takes C23 now, so an editor reading the file marks
+`static_assert`, `[[nodiscard]]` or `f()` as errors where dampf has none. `-std=c23` would match.
+
+## 25. `fixed8_8.h`: the example's comment and the text disagree on `SDEVKIT_FX8_8(-2, 64)` (2026-12-07)
+
+The header's example says `SDEVKIT_FX8_8(-2, 64),       // -2.25`, the macro's description says
+the same constant is -1.75 (and that -2.25 is `SDEVKIT_FX8_8(-3, 192)`). The text is right: -2 ×
+256 + 64 = -448, which is -1.75.

@@ -7,7 +7,7 @@
  */
 
 #include "game/game.h"
-#include "game/fixed.h"
+#include "sdevkit/optional/fixed8_8.h"   /* sdevkit_fx8_8, SDEVKIT_FX8_8: speeds and offsets */
 #include "game/level_data.h"
 #include "sfx.h"           /* SFX_<ID>, sfx_bank: written from assets/sfx/sfx.json by superdevkit sfx */
 #include "music.h"         /* MUSIC_TITLE, MUSIC_GAME: written from superdevkit.toml's [sound] music */
@@ -170,7 +170,7 @@ typedef struct {
     uint8_t  invulnerable; /* frames left */
     uint8_t  timer;        /* death animation */
     uint16_t x, y;         /* 8.8 */
-    fx8_8    vx, vy;
+    sdevkit_fx8_8    vx, vy;
 } Player;
 
 #define MAX_ENEMIES 8
@@ -184,9 +184,9 @@ typedef struct {
 #define ENEMY_POSE     (ENEMY_WINDUP + ENEMY_RECOVER)
 
 /* Enemy shot speeds (px per frame, 8.8). */
-#define ROCK_SPEED      FX(2, 0)
-#define SPIT_SPEED      FX(2, 128)
-#define DOWN_SHOT_SPEED FX(2, 128)
+#define ROCK_SPEED      SDEVKIT_FX8_8(2, 0)
+#define SPIT_SPEED      SDEVKIT_FX8_8(2, 128)
+#define DOWN_SHOT_SPEED SDEVKIT_FX8_8(2, 128)
 #define SPIT_OFFSET     6      /* the spit starts this far in front of the spitter */
 #define DOWN_SHOT_OFFSET 8     /* the dropper's shot starts this far below it */
 
@@ -197,7 +197,7 @@ typedef struct {
     uint8_t  moving_down;  /* bouncer / flutter: 0 up, 1 down, 2 level */
     uint8_t  throw_timer;  /* shooters: frames until the next shot; flutter: until it turns */
     uint8_t  throw_pose;   /* shooters: frames left standing in the shooting pose */
-    fx8_8    vy;           /* hopper */
+    sdevkit_fx8_8    vy;           /* hopper */
     uint8_t  angry;
     uint8_t  entering;     /* moving to its spawn point, AI paused */
     uint8_t  spawn_delay;  /* frames until it starts entering (hidden until then) */
@@ -226,8 +226,8 @@ typedef struct {
     uint8_t  letter;       /* BK_LETTER: 0..5 = B L A S E N */
     uint8_t  shot_frames;  /* how long it flies (range power-up) */
     uint8_t  owner;        /* player who blew it */
-    fx8_8    shot_speed;   /* how fast it flies (speed power-up) */
-    fx8_8    vx, vy;       /* floating: momentum from a push bubble, fades out */
+    sdevkit_fx8_8    shot_speed;   /* how fast it flies (speed power-up) */
+    sdevkit_fx8_8    vx, vy;       /* floating: momentum from a push bubble, fades out */
     uint8_t  pop_timer;    /* frames until a popping bubble bursts */
     uint16_t age;          /* frames */
     uint16_t x, y;         /* 8.8 */
@@ -241,7 +241,7 @@ typedef struct {
     uint8_t  tier;         /* food tier (thrown, food) or POPUP_* (pop-up) */
     uint16_t timer;        /* frames left in this phase */
     uint16_t x, y;         /* 8.8 */
-    fx8_8    vx, vy;       /* thrown enemy */
+    sdevkit_fx8_8    vx, vy;       /* thrown enemy */
 } Item;
 
 /* --- Debug switches: always 0 in builds without BB_DEBUG --------------------- */
@@ -255,8 +255,8 @@ extern uint8_t  g_dbg_touch;   /* what enemies_touch found last */
  * game_init names the switches and buttons, debug_actions at the start of a tick does what a
  * button asked for, debug_boxes at its end draws the switched-on overlays as boxes. */
 void debug_register(uint8_t rounds);
-void debug_actions(void);
-void debug_boxes(void);
+void debug_actions();
+void debug_boxes();
 #else
 #define DBG(sw) 0
 #define DBG_TOUCH(cause) ((void)0)
@@ -311,7 +311,7 @@ extern uint8_t   g_window_from[NUM_WINDOWS], g_window_to[NUM_WINDOWS];
 #define PAGE_PX    (PAGE_ROWS * 8)
 
 /* --- game.c ----------------------------------------------------------------- */
-uint16_t rng_next(void);
+uint16_t rng_next();
 uint8_t  chance(uint8_t p256);     /* 1 with probability p256 / 256 */
 void     sfx(uint8_t id);
 void     oam_add(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr);
@@ -329,7 +329,7 @@ uint8_t  level_air_at(uint8_t sx, uint8_t sy);       /* screen pixel */
 uint8_t  level_cell(uint8_t tx, uint8_t ty);         /* raw CELL_* byte, 0 outside */
 uint8_t  level_solid_px(int16_t sx, int16_t sy);     /* screen pixel */
 uint8_t  level_on_ground(uint16_t x, uint16_t y);    /* object top-left, 8.8 */
-uint8_t  level_fall(uint16_t *x, uint16_t *y, fx8_8 dy);  /* returns 1 when it landed */
+uint8_t  level_fall(uint16_t *x, uint16_t *y, sdevkit_fx8_8 dy);  /* returns 1 when it landed */
 uint8_t  level_wall_ahead(uint16_t x, uint16_t y, int8_t dir);
 void     level_clamp_x(uint16_t *x);
 void     level_wrap_y(uint16_t *y);
@@ -339,10 +339,10 @@ void     level_opening(uint16_t *x, uint16_t *y);  /* where special bubbles ente
 uint8_t  level_can_gap_jump(uint16_t x, uint16_t y, int8_t dir);
 
 /* --- video.c: the frame on the (pseudo) SNES --------------------------------- */
-void     video_init(void);
-void     video_sprites_begin(void);   /* before the frame's oam_add calls: the sprite sheet */
-void     video_sprites_end(void);     /* after them: the palettes that wait for the frame's tints, the rest hidden */
-void     video_frame(void);   /* once per tick, after the sprites: prepare */
+void     video_init();
+void     video_sprites_begin();   /* before the frame's oam_add calls: the sprite sheet */
+void     video_sprites_end();     /* after them: the palettes that wait for the frame's tints, the rest hidden */
+void     video_frame();   /* once per tick, after the sprites: prepare */
 /* Window i's HDMA table for this frame, written while the window is drawn: video_window_lines
  * writes the empty lines above `from` and returns the index in g_window_bytes where the lines
  * go, two bytes each (left, right) for from .. to - 1, at most WINDOW_MAX_LINES (one HDMA run);
@@ -356,13 +356,13 @@ extern uint8_t g_window_bytes[WINDOW_BYTES];
 uint16_t video_window_lines(uint8_t i, uint8_t from, uint8_t to);
 void     video_window_done(uint16_t after, uint8_t to);
 #ifdef BB_DEBUG
-const Sprite *video_sprite_list(void);   /* the game's own list of this frame's sprites (game_oam) */
+const Sprite *video_sprite_list();   /* the game's own list of this frame's sprites (game_oam) */
 #endif
-void     video_vblank(void);                             /* in the vertical blank: upload (game_vblank) */
-void     video_first_picture(void);                      /* game_init: the whole picture, then the screen on */
-uint8_t  video_pending(void);                            /* something still waits for a vertical blank */
+void     video_vblank();                             /* in the vertical blank: upload (game_vblank) */
+void     video_first_picture();                      /* game_init: the whole picture, then the screen on */
+uint8_t  video_pending();                            /* something still waits for a vertical blank */
 void     video_tileset(uint8_t page, uint8_t tileset);   /* level_load: the page's room tiles */
-void     video_title(void);                              /* the title logo's tiles */
+void     video_title();                              /* the title logo's tiles */
 void     bg_mark_row(uint8_t layer, uint8_t row);        /* a map row changed: copy it to VRAM */
 void     bg_mark_all(uint8_t layer);
 uint8_t  bg_row_written(uint8_t row);            /* layer 1 row written since its last clear; forgets it */
@@ -373,7 +373,7 @@ extern BB_FAST uint16_t g_hud_letter_changes;   /* counts changes of the BLASEN 
 extern uint8_t g_player_tint[NUM_PLAYERS];   /* PAL_NONE, PAL_YELLOW, PAL_ORANGE: a player's flash */
 #ifdef BB_DEBUG
 extern uint16_t g_video_missing;             /* sprites drawn whose cell is not in the sprite sheet */
-uint16_t video_check_maps(void);             /* VRAM map entries that differ from g_bg0 / g_bg1 */
+uint16_t video_check_maps();             /* VRAM map entries that differ from g_bg0 / g_bg1 */
 #endif
 
 /* --- text.c ----------------------------------------------------------------- */
@@ -388,8 +388,8 @@ int8_t   score_cmp(const uint8_t *a, const uint8_t *b);
 /* --- player.c --------------------------------------------------------------- */
 void     player_start(Player *p);
 void     player_enter_round(Player *p);
-uint8_t  players_entering(void);
-uint8_t  players_in_game(void);
+uint8_t  players_entering();
+uint8_t  players_in_game();
 const Player *player_nearest(uint16_t x, uint16_t y);
 void     player_update(Player *p, uint16_t pad, uint16_t pressed);
 void     player_draw(const Player *p);
@@ -408,105 +408,105 @@ uint8_t  player_dash_invulnerable(const Player *p);
 uint8_t  player_can_dash(const Player *p);
 
 /* --- enemy.c ---------------------------------------------------------------- */
-void     enemies_clear(void);
-void     enemies_spawn_level(void);
+void     enemies_clear();
+void     enemies_spawn_level();
 void     enemy_spawn(uint16_t x, uint16_t y, uint8_t type, uint8_t angry, uint8_t facing_left);
-uint8_t  enemies_entering(void);
-uint8_t  enemies_count(void);
-void     enemies_make_angry(void);
-void     enemies_calm_down(void);
+uint8_t  enemies_entering();
+uint8_t  enemies_count();
+void     enemies_make_angry();
+void     enemies_calm_down();
 uint8_t  enemies_touch(uint16_t x, uint16_t y);   /* TOUCH_*: an enemy body, or something always deadly */
 uint8_t  enemy_shot_in(const Enemy *e);           /* frames until its shot leaves; 0 = not winding up */
-uint8_t  enemies_to_gems(void);                   /* items: every enemy becomes a gem; returns how many */
+uint8_t  enemies_to_gems();                   /* items: every enemy becomes a gem; returns how many */
 uint8_t  enemies_defeat_at(uint16_t x, uint16_t y);   /* Steam Whistle: touching frozen enemies; returns how many */
 uint8_t  enemy_shield_blocks(const Enemy *e, uint16_t bx);   /* a bubble at x bx hits the plate */
 void     enemies_dash_hit(uint16_t x, uint16_t y);   /* a dash here knocks shield plates off */
 
 /* Hurry Up chaser: invincible, flies through walls towards the player. */
-void     chaser_reset(void);
-void     chaser_spawn(void);
-uint8_t  chaser_active(void);
+void     chaser_reset();
+void     chaser_spawn();
+uint8_t  chaser_active();
 uint8_t  chaser_get(uint8_t i, uint16_t *x, uint16_t *y);   /* 1 if chaser i is out */
-void     chaser_update(void);
-void     chaser_draw(void);
-void     enemies_update(void);
-void     enemies_draw(void);
+void     chaser_update();
+void     chaser_draw();
+void     enemies_update();
+void     enemies_draw();
 
 /* --- bubble.c --------------------------------------------------------------- */
-void     bubbles_clear(void);
+void     bubbles_clear();
 void     bubble_shoot(uint16_t x, uint16_t y, uint8_t dir, uint16_t powers);   /* dir: AIR_LEFT, AIR_RIGHT, AIR_UP (Plus) */
-uint8_t  bubbles_trapped_to_gems(void);   /* items: trapped enemies become gems; returns how many */
+uint8_t  bubbles_trapped_to_gems();   /* items: trapped enemies become gems; returns how many */
 void     bubble_spawn_special(uint8_t kind, uint8_t letter, uint16_t x, uint16_t y);
 uint8_t  push_shoot(uint8_t player, uint16_t x, uint16_t y, uint8_t dir);   /* dir as above; 0 = one already flying */
 uint8_t  push_active(uint8_t player);
 
 /* --- vacuum.c --------------------------------------------------------------- */
 #define VACUUM_GROW 8   /* frames from a point to full size after placing */
-void     vacuums_clear(void);
+void     vacuums_clear();
 void     vacuum_start(uint8_t player, uint16_t x, uint16_t y);   /* 8.8 centre (a player's top left) */
 uint8_t  vacuum_active(uint8_t player);
-void     vacuums_tick(void);
+void     vacuums_tick();
 uint8_t  vacuum_move(uint16_t *x, uint16_t *y);   /* 1 = inside a vacuum: moved or held, skip the air */
 /* Fills window i for player i's vacuum, lines from[i] to to[i] - 1 (the others it leaves as
  * they are, and from and to too for a window without a vacuum). */
 void     vacuums_windows(ColorWindow *w, uint8_t *from, uint8_t *to);
 void     bubble_pop(Bubble *b, int8_t dir, uint8_t player);   /* starts a chain reaction */
-uint8_t  bubbles_trapped_count(void);
-void     bubbles_update(void);
-void     bubbles_draw(void);
+uint8_t  bubbles_trapped_count();
+void     bubbles_update();
+void     bubbles_draw();
 
 /* --- item.c ----------------------------------------------------------------- */
-void     items_clear(void);
+void     items_clear();
 void     item_spawn(uint8_t kind, uint16_t x, uint16_t y, uint8_t tier);
 void     item_spawn_thrown(uint16_t x, uint16_t y, int8_t dir, uint8_t tier);
 void     item_spawn_shot(uint8_t shot, uint16_t x, uint16_t y, int8_t dir);   /* SHOT_* */
-void     item_spawn_soot(uint16_t x, uint16_t y, fx8_8 vx, fx8_8 vy);
+void     item_spawn_soot(uint16_t x, uint16_t y, sdevkit_fx8_8 vx, sdevkit_fx8_8 vy);
 uint8_t  powerup_tile(uint8_t power);
 uint8_t  small_enemy_tile(uint8_t type);   /* picture inside a trapped bubble */
 void     item_spawn_powerup(uint8_t power, uint16_t x, uint16_t y);
-void     items_clear_rocks(void);
-void     bonus_round_tick(void);    /* places the round's bonus food */
-void     items_update(void);
-void     items_draw(void);
+void     items_clear_rocks();
+void     bonus_round_tick();    /* places the round's bonus food */
+void     items_update();
+void     items_draw();
 
 /* --- cpu.c ------------------------------------------------------------------ */
-void     cpu_reset(void);
+void     cpu_reset();
 uint16_t cpu_pad(Player *p);   /* the CPU partner's joypad word for this frame */
 
 /* --- effect.c --------------------------------------------------------------- */
-void     effects_clear(void);                     /* new round */
+void     effects_clear();                     /* new round */
 void     effect_start(uint8_t kind, uint16_t x, uint16_t y, int8_t dir, uint8_t player);
 void     effect_start_glove(uint16_t x, uint16_t y, int8_t dir, uint8_t player);  /* fireball shot */
-void     effects_update(void);
-void     effects_draw(void);
+void     effects_update();
+void     effects_draw();
 void     multikill_kill(uint8_t player, uint8_t count);   /* the count-th enemy of one go: sound, letters */
 void     multikill_award(uint8_t player, uint8_t n);      /* n enemies defeated at once */
-void     blasen_reset(void);                      /* new game: nothing queued */
+void     blasen_reset();                      /* new game: nothing queued */
 uint8_t  blasen_queued(uint8_t player);           /* letter bubbles still to come for a player */
 void     blasen_collect(uint8_t player, uint8_t letter);
 uint8_t  blasen_tile(uint8_t letter);             /* sprite cell of a letter bubble */
-void     counters_check(void);                    /* unlock power-ups */
-void     powerup_round_tick(void);                /* place a queued power-up */
+void     counters_check();                    /* unlock power-ups */
+void     powerup_round_tick();                /* place a queued power-up */
 
 /* --- boss.c ----------------------------------------------------------------- */
-void     boss_reset(void);
-void     boss_spawn(void);
-uint8_t  boss_fighting(void);
-uint8_t  boss_hp(void);
-uint8_t  boss_defeated(void);           /* the giant bubble has been popped */
-uint16_t boss_center_x(void);
-uint16_t boss_center_y(void);
+void     boss_reset();
+void     boss_spawn();
+uint8_t  boss_fighting();
+uint8_t  boss_hp();
+uint8_t  boss_defeated();           /* the giant bubble has been popped */
+uint16_t boss_center_x();
+uint16_t boss_center_y();
 uint8_t  boss_touch(uint16_t x, uint16_t y);
 uint8_t  boss_hit_by_bolt(uint16_t x, uint16_t y);
-void     boss_update(void);
-void     boss_draw(void);
+void     boss_update();
+void     boss_draw();
 
 /* --- hiscore.c (save RAM: high scores and options) ---------------------------- */
 #define HISCORE_COUNT 5
-void     options_load(void);
-void     options_save(void);
-void     hiscore_init(void);
-const uint8_t *hiscore_best(void);
+void     options_load();
+void     options_save();
+void     hiscore_init();
+const uint8_t *hiscore_best();
 uint8_t  hiscore_rank(const uint8_t *score);    /* 0..4, or HISCORE_COUNT if not good enough */
 void     hiscore_insert(uint8_t rank, const char *name, const uint8_t *score, uint8_t round);
 void     hiscore_draw_table(uint8_t first_row, uint8_t highlight);

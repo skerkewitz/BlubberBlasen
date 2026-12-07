@@ -71,7 +71,7 @@ static unsigned  sfx_fifo_n;
 static long      sfx_ticks;                /* ticks whose samples were made */
 static int       sfx_skip;                 /* a recording jumps ahead: no samples */
 
-static void sfx_tick(void)
+static void sfx_tick()
 {
     static int16_t buf[(SDEVKIT__DSP_RATE / TICK_HZ + 1) * 2];
     long long a = (long long)sfx_ticks * SDEVKIT__DSP_RATE / TICK_HZ;
@@ -94,7 +94,7 @@ static void sfx_tick(void)
 }
 
 /* The stream asks for its next chunk: from the samples made, silence where there are none. */
-static void sfx_feed(void)
+static void sfx_feed()
 {
     static int16_t chunk[AUDIO_CHUNK * 2];
 
@@ -109,7 +109,7 @@ static void sfx_feed(void)
 }
 
 /* --- Assets --------------------------------------------------------------- */
-static void find_asset_root(void)
+static void find_asset_root()
 {
     const char *app = TextFormat("%sassets", GetApplicationDirectory());
     if (DirectoryExists(app)) {
@@ -125,7 +125,7 @@ static const char *asset_path(const char *rel)
     return TextFormat("%s/%s", asset_root, rel);
 }
 
-static void load_assets(void)
+static void load_assets()
 {
     int i;
 
@@ -147,7 +147,7 @@ static void load_assets(void)
  * keep an audio device created earlier silent (autoplay rule). */
 static int audio_started;
 
-static void start_audio(void)
+static void start_audio()
 {
     int i;
 
@@ -196,7 +196,7 @@ static void update_music(int wanted)
     }
 }
 
-static void unload_assets(void)
+static void unload_assets()
 {
     int i;
     for (i = 0; i < MUSIC_COUNT; i++) {
@@ -218,12 +218,12 @@ static void unload_assets(void)
 #ifdef __EMSCRIPTEN__
 static int save_ready;
 
-EMSCRIPTEN_KEEPALIVE void bb_save_ready(void)
+EMSCRIPTEN_KEEPALIVE void bb_save_ready()
 {
     save_ready = 1;
 }
 
-static void save_mount(void)
+static void save_mount()
 {
     EM_ASM({
         try {
@@ -241,17 +241,17 @@ static void save_mount(void)
     });
 }
 
-static void save_flush(void)
+static void save_flush()
 {
     EM_ASM({ FS.syncfs(false, function (err) {}); });
 }
 
-static const char *save_path(void)
+static const char *save_path()
 {
     return "/save/" SAVE_FILE;
 }
 #else
-static const char *save_path(void)
+static const char *save_path()
 {
     return TextFormat("%s%s", GetApplicationDirectory(), SAVE_FILE);
 }
@@ -261,7 +261,7 @@ static const char *save_path(void)
  * kit's frontend does with its <game>.srm. */
 static uint8_t sram_kept[SRAM_SIZE];
 
-static void sram_load(void)
+static void sram_load()
 {
     int size = 0;
     unsigned char *data;
@@ -279,7 +279,7 @@ static void sram_load(void)
     }
 }
 
-static void sram_save(void)
+static void sram_save()
 {
     memcpy(sram_kept, sdevkit_sram(), SRAM_SIZE);
     if (!SaveFileData(save_path(), sdevkit_sram(), SRAM_SIZE)) {
@@ -296,33 +296,33 @@ static uint16_t read_keyboard(int player)
 {
     uint16_t pad = 0;
     if (player == 0) {
-        if (IsKeyDown(KEY_W))            pad |= PAD_UP;
-        if (IsKeyDown(KEY_S))            pad |= PAD_DOWN;
-        if (IsKeyDown(KEY_A))            pad |= PAD_LEFT;
-        if (IsKeyDown(KEY_D))            pad |= PAD_RIGHT;
-        if (IsKeyDown(KEY_K))            pad |= PAD_B;   /* jump   */
-        if (IsKeyDown(KEY_J))            pad |= PAD_Y;   /* bubble */
-        if (IsKeyDown(KEY_C))            pad |= PAD_A;
-        if (IsKeyDown(KEY_U))            pad |= PAD_A;   /* vacuum (Plus) */
-        if (IsKeyDown(KEY_H))            pad |= PAD_X;   /* push bubble (Plus) */
-        if (IsKeyDown(KEY_V))            pad |= PAD_X;
-        if (IsKeyDown(KEY_Q))            pad |= PAD_L;   /* dash left (Plus)  */
-        if (IsKeyDown(KEY_E))            pad |= PAD_R;   /* dash right (Plus) */
-        if (IsKeyDown(KEY_ENTER))        pad |= PAD_START;
+        if (IsKeyDown(KEY_W))            pad |= SDEVKIT_KEY_UP;
+        if (IsKeyDown(KEY_S))            pad |= SDEVKIT_KEY_DOWN;
+        if (IsKeyDown(KEY_A))            pad |= SDEVKIT_KEY_LEFT;
+        if (IsKeyDown(KEY_D))            pad |= SDEVKIT_KEY_RIGHT;
+        if (IsKeyDown(KEY_K))            pad |= SDEVKIT_KEY_B;   /* jump   */
+        if (IsKeyDown(KEY_J))            pad |= SDEVKIT_KEY_Y;   /* bubble */
+        if (IsKeyDown(KEY_C))            pad |= SDEVKIT_KEY_A;
+        if (IsKeyDown(KEY_U))            pad |= SDEVKIT_KEY_A;   /* vacuum (Plus) */
+        if (IsKeyDown(KEY_H))            pad |= SDEVKIT_KEY_X;   /* push bubble (Plus) */
+        if (IsKeyDown(KEY_V))            pad |= SDEVKIT_KEY_X;
+        if (IsKeyDown(KEY_Q))            pad |= SDEVKIT_KEY_L;   /* dash left (Plus)  */
+        if (IsKeyDown(KEY_E))            pad |= SDEVKIT_KEY_R;   /* dash right (Plus) */
+        if (IsKeyDown(KEY_ENTER))        pad |= SDEVKIT_KEY_START;
         /* Either Shift: the browser build (Emscripten's GLFW) reports both as Left Shift. */
-        if (IsKeyDown(KEY_RIGHT_SHIFT) || IsKeyDown(KEY_LEFT_SHIFT)) pad |= PAD_SELECT;
+        if (IsKeyDown(KEY_RIGHT_SHIFT) || IsKeyDown(KEY_LEFT_SHIFT)) pad |= SDEVKIT_KEY_SELECT;
     } else {
-        if (IsKeyDown(KEY_UP))           pad |= PAD_UP;
-        if (IsKeyDown(KEY_DOWN))         pad |= PAD_DOWN;
-        if (IsKeyDown(KEY_LEFT))         pad |= PAD_LEFT;
-        if (IsKeyDown(KEY_RIGHT))        pad |= PAD_RIGHT;
-        if (IsKeyDown(KEY_PERIOD))       pad |= PAD_B;   /* jump   */
-        if (IsKeyDown(KEY_COMMA))        pad |= PAD_Y;   /* bubble */
-        if (IsKeyDown(KEY_M))            pad |= PAD_X;   /* push bubble (Plus) */
-        if (IsKeyDown(KEY_N))            pad |= PAD_A;   /* vacuum (Plus) */
-        if (IsKeyDown(KEY_L))            pad |= PAD_L;   /* dash left (Plus)  */
-        if (IsKeyDown(KEY_SLASH))        pad |= PAD_R;   /* dash right (Plus) */
-        if (IsKeyDown(KEY_RIGHT_CONTROL)) pad |= PAD_START;
+        if (IsKeyDown(KEY_UP))           pad |= SDEVKIT_KEY_UP;
+        if (IsKeyDown(KEY_DOWN))         pad |= SDEVKIT_KEY_DOWN;
+        if (IsKeyDown(KEY_LEFT))         pad |= SDEVKIT_KEY_LEFT;
+        if (IsKeyDown(KEY_RIGHT))        pad |= SDEVKIT_KEY_RIGHT;
+        if (IsKeyDown(KEY_PERIOD))       pad |= SDEVKIT_KEY_B;   /* jump   */
+        if (IsKeyDown(KEY_COMMA))        pad |= SDEVKIT_KEY_Y;   /* bubble */
+        if (IsKeyDown(KEY_M))            pad |= SDEVKIT_KEY_X;   /* push bubble (Plus) */
+        if (IsKeyDown(KEY_N))            pad |= SDEVKIT_KEY_A;   /* vacuum (Plus) */
+        if (IsKeyDown(KEY_L))            pad |= SDEVKIT_KEY_L;   /* dash left (Plus)  */
+        if (IsKeyDown(KEY_SLASH))        pad |= SDEVKIT_KEY_R;   /* dash right (Plus) */
+        if (IsKeyDown(KEY_RIGHT_CONTROL)) pad |= SDEVKIT_KEY_START;
     }
     return pad;
 }
@@ -336,26 +336,26 @@ static uint16_t read_gamepad(int index)
         return 0;
     }
 
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_UP))     pad |= PAD_UP;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_DOWN))   pad |= PAD_DOWN;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_LEFT))   pad |= PAD_LEFT;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_RIGHT))  pad |= PAD_RIGHT;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))  pad |= PAD_B;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_LEFT))  pad |= PAD_Y;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) pad |= PAD_A;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_UP))    pad |= PAD_X;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_UP))     pad |= SDEVKIT_KEY_UP;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_DOWN))   pad |= SDEVKIT_KEY_DOWN;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_LEFT))   pad |= SDEVKIT_KEY_LEFT;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_FACE_RIGHT))  pad |= SDEVKIT_KEY_RIGHT;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))  pad |= SDEVKIT_KEY_B;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_LEFT))  pad |= SDEVKIT_KEY_Y;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) pad |= SDEVKIT_KEY_A;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_FACE_UP))    pad |= SDEVKIT_KEY_X;
     /* The shoulder buttons are the SNES L and R: LB dashes left, RB right. */
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_TRIGGER_1))   pad |= PAD_L;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_TRIGGER_1))  pad |= PAD_R;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_MIDDLE_LEFT))      pad |= PAD_SELECT;
-    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_MIDDLE_RIGHT))     pad |= PAD_START;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_LEFT_TRIGGER_1))   pad |= SDEVKIT_KEY_L;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_RIGHT_TRIGGER_1))  pad |= SDEVKIT_KEY_R;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_MIDDLE_LEFT))      pad |= SDEVKIT_KEY_SELECT;
+    if (IsGamepadButtonDown(index, GAMEPAD_BUTTON_MIDDLE_RIGHT))     pad |= SDEVKIT_KEY_START;
 
     ax = GetGamepadAxisMovement(index, GAMEPAD_AXIS_LEFT_X);
     ay = GetGamepadAxisMovement(index, GAMEPAD_AXIS_LEFT_Y);
-    if (ax < -STICK_DEADZONE) pad |= PAD_LEFT;
-    if (ax >  STICK_DEADZONE) pad |= PAD_RIGHT;
-    if (ay < -STICK_DEADZONE) pad |= PAD_UP;
-    if (ay >  STICK_DEADZONE) pad |= PAD_DOWN;
+    if (ax < -STICK_DEADZONE) pad |= SDEVKIT_KEY_LEFT;
+    if (ax >  STICK_DEADZONE) pad |= SDEVKIT_KEY_RIGHT;
+    if (ay < -STICK_DEADZONE) pad |= SDEVKIT_KEY_UP;
+    if (ay >  STICK_DEADZONE) pad |= SDEVKIT_KEY_DOWN;
 
     return pad;
 }
@@ -363,7 +363,7 @@ static uint16_t read_gamepad(int index)
 /* --- Rendering ------------------------------------------------------------ */
 /* The pseudo SNES draws the picture (BGR 5:5:5); here it becomes a texture.
  * 5 to 8 bits like the SNES DAC: v << 3 | v >> 2. */
-static void draw_snes_picture(void)
+static void draw_snes_picture()
 {
     int i;
     sdevkit__render(snes_frame);
@@ -501,14 +501,14 @@ static void parse_args(int argc, char **argv)
 #ifdef BB_DEBUG
 static uint16_t autoplay_pad(long t, int player)
 {
-    static uint16_t dirs[NUM_PLAYERS] = { PAD_RIGHT, PAD_LEFT };
+    static uint16_t dirs[NUM_PLAYERS] = { SDEVKIT_KEY_RIGHT, SDEVKIT_KEY_LEFT };
     uint16_t pad = dirs[player];
     if ((t % 180) == 0) {
-        dirs[player] = (uint16_t)(GetRandomValue(0, 1) ? PAD_LEFT : PAD_RIGHT);
+        dirs[player] = (uint16_t)(GetRandomValue(0, 1) ? SDEVKIT_KEY_LEFT : SDEVKIT_KEY_RIGHT);
     }
-    if ((t % 20) < 2)  pad |= PAD_Y;
-    if ((t % 90) < 10) pad |= PAD_B;
-    if ((t % 1200) < 2) pad |= PAD_START;  /* title, name entry (rarely, so it seldom pauses) */
+    if ((t % 20) < 2)  pad |= SDEVKIT_KEY_Y;
+    if ((t % 90) < 10) pad |= SDEVKIT_KEY_B;
+    if ((t % 1200) < 2) pad |= SDEVKIT_KEY_START;  /* title, name entry (rarely: seldom pauses) */
     return pad;
 }
 
@@ -572,7 +572,7 @@ static long         ff_target = -1;      /* run fast up to this tick, then pause
 static uint16_t     shown_pad[NUM_PLAYERS];
 static int          desync_said;
 
-static const char *recordings_dir(void)
+static const char *recordings_dir()
 {
     return TextFormat("%srecordings", GetApplicationDirectory());
 }
@@ -584,7 +584,7 @@ static int by_name(const void *a, const void *b)
     return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
-static void prune_recordings(void)
+static void prune_recordings()
 {
     FilePathList list = LoadDirectoryFilesEx(recordings_dir(), ".bbr", false);
     unsigned int i, plain = 0, seen = 0;
@@ -617,7 +617,7 @@ static void record_start(const ReplaySetup *s)
     }
 }
 
-static void record_stop(void)
+static void record_stop()
 {
     if (!recording) {
         return;
@@ -650,7 +650,7 @@ static int dbg_action(uint8_t kind, uint16_t a, uint16_t b)
 }
 
 /* Backspace: mark this moment, or (replaying) jump to the next mark. */
-static void mark_key(void)
+static void mark_key()
 {
     uint32_t i;
     if (!replaying) {
@@ -693,9 +693,9 @@ static void step_back(long frames)
     ff_target = target;
 }
 #else
-static int dbg_action(uint8_t kind, uint16_t a, uint16_t b)
+static int dbg_action([[maybe_unused]] uint8_t kind, [[maybe_unused]] uint16_t a,
+                      [[maybe_unused]] uint16_t b)
 {
-    (void)kind; (void)a; (void)b;
     return 1;
 }
 #define RE_SWITCH 1
@@ -716,7 +716,7 @@ static void dbg_toggle(int sw, const char *name)
     dbg_message_until = GetTime() + 2.0;
 }
 
-static void debug_keys(void)
+static void debug_keys()
 {
     if (IsKeyPressed(KEY_F1)) dbg_toggle(DBG_CPU_VIEW, "CPU VIEW");
     if (IsKeyPressed(KEY_F2)) dbg_toggle(DBG_INVINCIBLE, "INVINCIBLE");
@@ -763,7 +763,7 @@ static void debug_keys(void)
 }
 
 /* Drawn into the framebuffer, on top of the game picture. */
-static void debug_overlays(void)
+static void debug_overlays()
 {
     static const Color box_colors[5] = {
         { 80, 255, 80, 255 }, { 255, 70, 70, 255 }, { 90, 200, 255, 255 }, { 255, 230, 60, 255 }, { 255, 120, 255, 255 }
@@ -806,7 +806,7 @@ static void debug_overlays(void)
 }
 
 /* Drawn in the window: active switches and the last message. */
-static void debug_status(void)
+static void debug_status()
 {
     char line[96];
     snprintf(line, sizeof line, "DEBUG %s%s%s%s%s%s%s%s%s",
@@ -826,9 +826,12 @@ static void debug_status(void)
     if (replaying) {
         /* what the players pressed: lit = held */
         static const struct { uint16_t bit; const char *name; } buttons[] = {
-            { PAD_LEFT, "<" }, { PAD_UP, "^" }, { PAD_DOWN, "v" }, { PAD_RIGHT, ">" },
-            { PAD_B, "JUMP" }, { PAD_Y, "BUBBLE" }, { PAD_X, "PUSH" }, { PAD_A, "VACUUM" },
-            { PAD_L, "L" }, { PAD_R, "R" }, { PAD_START, "START" }, { PAD_SELECT, "SELECT" }
+            { SDEVKIT_KEY_LEFT, "<" }, { SDEVKIT_KEY_UP, "^" },
+            { SDEVKIT_KEY_DOWN, "v" }, { SDEVKIT_KEY_RIGHT, ">" },
+            { SDEVKIT_KEY_B, "JUMP" }, { SDEVKIT_KEY_Y, "BUBBLE" },
+            { SDEVKIT_KEY_X, "PUSH" }, { SDEVKIT_KEY_A, "VACUUM" },
+            { SDEVKIT_KEY_L, "L" }, { SDEVKIT_KEY_R, "R" },
+            { SDEVKIT_KEY_START, "START" }, { SDEVKIT_KEY_SELECT, "SELECT" }
         };
         int p, b, y = GetScreenHeight() - 30 * NUM_PLAYERS - 34;
         snprintf(line, sizeof line, "REPLAY %ld / %lu%s", ticks_total, (unsigned long)play.end_tick,
@@ -892,7 +895,7 @@ void host_set_paused(int on)
     dbg_paused = on;
 }
 
-void host_step(void)
+void host_step()
 {
     dbg_step = 1;
 }
@@ -916,7 +919,7 @@ void host_spawn(int what)
     }
 }
 
-void host_clear_round(void)
+void host_clear_round()
 {
     if (dbg_action(RE_CLEAR, 0, 0)) {
         game_debug_clear_round();
@@ -947,7 +950,7 @@ void host_goto_round(int round)
     dbg_message_until = GetTime() + 2.0;
 }
 
-void host_mark(void)
+void host_mark()
 {
 #ifdef BB_REPLAY
     mark_key();
@@ -1185,7 +1188,7 @@ static int shader_ok(Shader sh)
     return IsShaderValid(sh) && sh.id != rlGetShaderIdDefault();
 }
 
-static void crt_load(void)
+static void crt_load()
 {
     /* All three use raylib's default vertex shader. */
     signal_shader = LoadShaderFromMemory(NULL, signal_fs);
@@ -1213,7 +1216,7 @@ static void crt_load(void)
     }
 }
 
-static void crt_unload(void)
+static void crt_unload()
 {
     UnloadShader(signal_shader);
     UnloadShader(glow_shader);
@@ -1304,7 +1307,7 @@ static RenderTexture2D fb;
 static double accumulator;
 static int    game_started;
 
-static void start_game(void)
+static void start_game()
 {
     sram_load();
 #ifdef BB_REPLAY
@@ -1394,7 +1397,7 @@ static void start_game(void)
 }
 
 /* One game tick with this frame's input, its vertical blank and its sound. */
-static void game_step(void)
+static void game_step()
 {
     uint16_t pad[NUM_PLAYERS];
 #ifdef BB_REPLAY
@@ -1464,7 +1467,7 @@ static void game_step(void)
 
 /* One rendered frame: 0..MAX_CATCHUP game ticks, then the picture.
  * Returns 0 when the program should end. */
-static int frame(void)
+static int frame()
 {
     const double tick = 1.0 / TICK_HZ;
     int ticks = 0;
@@ -1622,7 +1625,7 @@ static int frame(void)
 }
 
 #ifdef __EMSCRIPTEN__
-static void web_frame(void)
+static void web_frame()
 {
     (void)frame();
 }

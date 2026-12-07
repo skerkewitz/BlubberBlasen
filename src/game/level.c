@@ -85,7 +85,7 @@ void level_wrap_y(uint16_t *y)
 }
 
 /* Move down by dy, one pixel at a time, and stop on the first ground. */
-uint8_t level_fall(uint16_t *x, uint16_t *y, fx8_8 dy)
+uint8_t level_fall(uint16_t *x, uint16_t *y, sdevkit_fx8_8 dy)
 {
     uint16_t target = (uint16_t)(*y + (uint16_t)dy);
 

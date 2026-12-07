@@ -28,11 +28,11 @@ R8. enemies_clear (enemy.c:59-66): all inactive, think_timer=0, chasers reset. C
 
 R9. Horizontal walking speed (px/frame), normal -> angry (angry = base + 77/256 = +0.30):
  - Walker, Thrower: 1.00 -> 1.30  (SPEED, ANGRY_EXTRA; SPEED_ANGRY macro is defined (1.30) but not used)
- - Spitter: 1.50 -> 1.80   (SPEED_SPITTER FX(1,128))
- - Dropper: 0.75 -> 1.05   (FX(0,192))
- - Shield: 0.625 -> 0.926  (FX(0,160))
- - Hopper sideways: 0.797 -> 1.098 (FX(0,204)+77)
- - Bouncer, Flutter: 0.75 on both axes -> 1.00 on both axes (FLY_SPEED FX(0,192), FLY_SPEED_ANGRY FX(1,0))
+ - Spitter: 1.50 -> 1.80   (SPEED_SPITTER SDEVKIT_FX8_8(1,128))
+ - Dropper: 0.75 -> 1.05   (SDEVKIT_FX8_8(0,192))
+ - Shield: 0.625 -> 0.926  (SDEVKIT_FX8_8(0,160))
+ - Hopper sideways: 0.797 -> 1.098 (SDEVKIT_FX8_8(0,204)+77)
+ - Bouncer, Flutter: 0.75 on both axes -> 1.00 on both axes (FLY_SPEED SDEVKIT_FX8_8(0,192), FLY_SPEED_ANGRY SDEVKIT_FX8_8(1,0))
 R10. Angry never changes: jump height/speed (1 px/frame up), fall speed (1 px/frame), shot timing, think chances, hopper jump power. Angry changes the sprite: Walker uses its own angry sprites (SPR_E_ANGRY0), all other types are tinted red (enemy.c:606-614); walking animation flips every 8 frames instead of 16 (enemy.c:574).
 R11. An enemy turns angry when: Hurry Up starts (all enemies, game.c:883), it is the last enemy alive and no trapped bubbles exist and none is entering (game.c:891, tested every frame), it escapes from a bubble (always, bubble.c:619, even if it was calm when trapped). Angry ends only when a player loses a life (game.c:727, enemies_calm_down, enemy.c:207) or the round ends (new enemies are calm). Angry persists through trapping: a trapped angry enemy shows a red inner sprite (bubble.c:308,668) and comes out angry anyway.
 

@@ -37,9 +37,11 @@
 #include "game/internal.h"
 
 static const struct { const char *name; uint16_t bit; } BUTTONS[] = {
-    { "b", PAD_B }, { "y", PAD_Y }, { "select", PAD_SELECT }, { "start", PAD_START },
-    { "up", PAD_UP }, { "down", PAD_DOWN }, { "left", PAD_LEFT }, { "right", PAD_RIGHT },
-    { "a", PAD_A }, { "x", PAD_X }, { "l", PAD_L }, { "r", PAD_R },
+    { "b", SDEVKIT_KEY_B }, { "y", SDEVKIT_KEY_Y },
+    { "select", SDEVKIT_KEY_SELECT }, { "start", SDEVKIT_KEY_START },
+    { "up", SDEVKIT_KEY_UP }, { "down", SDEVKIT_KEY_DOWN },
+    { "left", SDEVKIT_KEY_LEFT }, { "right", SDEVKIT_KEY_RIGHT },
+    { "a", SDEVKIT_KEY_A }, { "x", SDEVKIT_KEY_X }, { "l", SDEVKIT_KEY_L }, { "r", SDEVKIT_KEY_R },
 };
 #define NBUTTONS (sizeof BUTTONS / sizeof BUTTONS[0])
 
@@ -69,7 +71,7 @@ static uint16_t tap(long t, uint16_t button)
 static uint16_t rng = 0x1234;
 static uint16_t bot_pad(long t)
 {
-    static uint16_t dir = PAD_RIGHT;
+    static uint16_t dir = SDEVKIT_KEY_RIGHT;
     static uint8_t option_row;       /* where the options screen's cursor is */
     uint16_t pad;
     switch (g_state) {
@@ -78,30 +80,30 @@ static uint16_t bot_pad(long t)
     case GS_TITLE:
         if (g_opt.p2_cpu != want_cpu) {
             option_row = 0;
-            return tap(t, PAD_SELECT);
+            return tap(t, SDEVKIT_KEY_SELECT);
         }
-        return tap(t, PAD_START);
+        return tap(t, SDEVKIT_KEY_START);
     case GS_OPTIONS:
         if ((t % 6) != 0) {
             return 0;                /* one press every 6 ticks, released in between */
         }
         if (g_opt.p2_cpu != want_cpu) {
-            if (option_row == 1) return PAD_RIGHT;
+            if (option_row == 1) return SDEVKIT_KEY_RIGHT;
             option_row = (uint8_t)(option_row + 1);
-            return PAD_DOWN;
+            return SDEVKIT_KEY_DOWN;
         }
-        return PAD_START;
+        return SDEVKIT_KEY_START;
     default:                         /* story, round skip, continue, name entry, high scores */
-        return tap(t, PAD_START);
+        return tap(t, SDEVKIT_KEY_START);
     }
     if ((t % 180) == 0) {
         rng = (uint16_t)(rng * 25173u + 13849u);
-        dir = (uint16_t)((rng & 0x100) ? PAD_LEFT : PAD_RIGHT);
+        dir = (uint16_t)((rng & 0x100) ? SDEVKIT_KEY_LEFT : SDEVKIT_KEY_RIGHT);
     }
     pad = dir;
-    if ((t % 20) < 2)   pad |= PAD_Y;
-    if ((t % 90) < 10)  pad |= PAD_B;
-    if ((t % 300) < 2) pad |= PAD_A;   /* a vacuum */
+    if ((t % 20) < 2)   pad |= SDEVKIT_KEY_Y;
+    if ((t % 90) < 10)  pad |= SDEVKIT_KEY_B;
+    if ((t % 300) < 2) pad |= SDEVKIT_KEY_A;   /* a vacuum */
     return pad;
 }
 

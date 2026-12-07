@@ -30,18 +30,18 @@ typedef struct {
  * in the replay file (or refused while a replay plays), as the F-keys are. */
 void host_state(DebugHost *out);
 void host_set_paused(int on);
-void host_step(void);
+void host_step();
 void host_set_slow(int on);
 void host_toggle_switch(int sw);
 void host_spawn(int what);
-void host_clear_round(void);
+void host_clear_round();
 void host_goto_round(int round);
-void host_mark(void);
+void host_mark();
 
 /* --- Provided by debug_ui.cpp ------------------------------------------------ */
-void debug_ui_init(void);
-void debug_ui_shutdown(void);
-int  debug_ui_wants_keyboard(void);   /* typing into a field: keep the keys from the game */
+void debug_ui_init();
+void debug_ui_shutdown();
+int  debug_ui_wants_keyboard();   /* typing into a field: keep the keys from the game */
 void debug_ui_draw(Texture2D game);   /* between BeginDrawing() and EndDrawing() */
 
 #ifdef __cplusplus
